@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d3e">
+<title>Showroom Stock</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<style>
+:root{
+  --bg:#f3f4f2; --card:#fff; --ink:#16211f; --muted:#66706d; --line:#e1e4e0;
+  --pri:#0f3d3e; --pri2:#14595a; --priSoft:#e3efec;
+  --ok:#17803d; --okSoft:#e3f4e8; --warn:#a35c00; --warnSoft:#fdf1dc;
+  --bad:#c0262d; --badSoft:#fbe5e5; --info:#1f5fae; --infoSoft:#e4eefb;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+#app{max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:20;background:var(--pri);color:#fff;display:flex;align-items:center;gap:8px;padding:12px 14px;min-height:56px}
+header.top h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.iconbtn{background:none;border:0;color:inherit;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.iconbtn:active{background:rgba(255,255,255,.15)}
+.iconbtn svg{width:22px;height:22px}
+main{padding:14px}
+h2{font-size:20px;margin:6px 0 12px}
+h3{font-size:13px;text-transform:none;color:var(--muted);margin:22px 2px 8px;font-weight:650;letter-spacing:.2px}
+.card{background:var(--card);border-radius:var(--r);padding:14px;border:1px solid var(--line)}
+.card+.card{margin-top:10px}
+.muted{color:var(--muted)} .small{font-size:13px} .tiny{font-size:12px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.row:active{background:#f7f8f6}
+.row .grow{flex:1;min-width:0}
+.row b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count{font-size:22px;font-weight:700;min-width:36px;text-align:right}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;background:var(--pri);color:#fff;padding:13px 16px;font-weight:600;cursor:pointer;min-height:48px;text-decoration:none}
+.btn:active{background:var(--pri2)}
+.btn.block{width:100%}
+.btn.ghost{background:var(--priSoft);color:var(--pri)}
+.btn.line{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bad)}
+.btn.okb{background:var(--ok)}
+.btn:disabled{opacity:.5}
+.btn svg{width:20px;height:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stack>*+*{margin-top:10px}
+label.f{display:block;margin-top:12px}
+label.f>span{display:block;font-size:13px;color:var(--muted);margin:0 2px 5px;font-weight:600}
+input.in,select.in,textarea.in{width:100%;border:1px solid #cfd5d1;background:#fff;border-radius:11px;padding:12px;min-height:48px;outline:none}
+input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(15,61,62,.12)}
+textarea.in{min-height:76px;resize:vertical}
+.in.src-model{background:var(--okSoft);border-color:#9fd3b0}
+.in.src-brand{background:var(--warnSoft);border-color:#e9c27f}
+.in.src-label{background:var(--infoSoft);border-color:#a9c5ea}
+.in.unsure{background:var(--badSoft);border-color:#e9a1a1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid #cfd5d1;background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:15px;min-height:40px}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#e7eae6;border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:none;border-radius:9px;padding:10px 4px;font-weight:600;cursor:pointer;color:var(--muted);font-size:15px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.badge{display:inline-block;font-size:12px;font-weight:650;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.b-in{background:var(--okSoft);color:var(--ok)} .b-sold{background:#eceeed;color:#4b5350}
+.b-dmg{background:var(--badSoft);color:var(--bad)} .b-rtc{background:var(--warnSoft);color:var(--warn)}
+.b-cat{background:var(--priSoft);color:var(--pri)}
+.msg{border-radius:12px;padding:11px 13px;margin:10px 0;font-size:15px}
+.msg.ok{background:var(--okSoft);color:#0f5a2b} .msg.warn{background:var(--warnSoft);color:#7a4500}
+.msg.bad{background:var(--badSoft);color:#8e1b20} .msg.info{background:var(--infoSoft);color:#17447c}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 12px;text-align:left;cursor:pointer}
+.stat .n{font-size:28px;font-weight:750;line-height:1.1}
+.stat .l{font-size:13px;color:var(--muted);margin-top:2px}
+.alert{border-radius:var(--r);padding:12px;cursor:pointer;border:0;text-align:left}
+.alert .n{font-size:24px;font-weight:750}
+.alert .l{font-size:13px;font-weight:600}
+.a-bad{background:var(--badSoft);color:#8e1b20} .a-warn{background:var(--warnSoft);color:#7a4500}
+.a-info{background:var(--infoSoft);color:#17447c} .a-zero{background:#eceeed;color:#6b7370}
+.search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:50px}
+.search input{border:0;outline:none;flex:1;min-height:48px;background:none}
+.search svg{width:20px;height:20px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 10px;font-size:15px}
+.kv div:nth-child(odd){color:var(--muted)}
+.kv div{word-break:break-word}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.actions .wide{grid-column:1/-1}
+.serials{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.serial{background:var(--priSoft);color:var(--pri);border-radius:10px;padding:6px 6px 6px 12px;display:flex;align-items:center;gap:6px;font-weight:600;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.serial.dup{background:var(--badSoft);color:var(--bad)}
+.serial button{border:0;background:rgba(0,0,0,.07);border-radius:7px;width:28px;height:28px;cursor:pointer;color:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:4px;border:1px solid rgba(0,0,0,.1)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:12px;overflow:hidden}
+table.t th,table.t td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.t th{font-size:12px;color:var(--muted);font-weight:650;background:#fafbfa}
+table.t td.r,table.t th.r{text-align:right}
+.bar{height:10px;background:#e7eae6;border-radius:99px;overflow:hidden}
+.bar>div{height:100%;background:var(--ok)}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:66px;align-items:center}
+nav.bottom button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--muted);cursor:pointer;height:100%;font-weight:600}
+nav.bottom button svg{width:24px;height:24px}
+nav.bottom button.on{color:var(--pri)}
+nav.bottom .scanbtn{width:62px;height:62px;border-radius:50%;background:var(--pri);color:#fff;margin:-22px auto 0;box-shadow:0 4px 12px rgba(15,61,62,.35);justify-content:center}
+nav.bottom .scanbtn svg{width:30px;height:30px}
+#scanWrap{position:fixed;inset:0;background:#0b0f0e;z-index:60;display:flex;flex-direction:column;color:#fff}
+#scanWrap .top{display:flex;align-items:center;padding:12px 14px;gap:10px}
+#scanWrap .top b{flex:1;font-size:17px}
+#reader{width:100%;max-width:640px;margin:0 auto;flex:0 0 auto;background:#000}
+#reader video{width:100%!important;object-fit:cover}
+#scanMsg{padding:12px 16px;text-align:center;font-size:16px;min-height:48px}
+#scanMsg.ok{color:#7ee2a0} #scanMsg.bad{color:#ff9a9a} #scanMsg.warn{color:#ffd28a}
+#scanWrap .bottom{margin-top:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-width:640px;width:100%;margin-left:auto;margin-right:auto}
+#scanWrap .bottom .search{background:#1c2422;border-color:#33403d}
+#scanWrap .bottom .search input{color:#fff}
+#scanList{max-height:22vh;overflow:auto;padding:0 16px;font-size:14px;color:#c8d2cf;max-width:640px;margin:0 auto;width:100%}
+#dlgWrap{position:fixed;inset:0;background:rgba(10,15,14,.45);z-index:70;display:flex;align-items:flex-end;justify-content:center}
+#dlg{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+#dlg h3{margin:0 0 10px;font-size:18px;color:var(--ink)}
+.dlgBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#busy{position:fixed;inset:0;background:rgba(243,244,242,.75);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-weight:600}
+.spin{width:42px;height:42px;border:4px solid #cfd8d5;border-top-color:var(--pri);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:90;max-width:92%;width:max-content;background:#16211f;color:#fff;padding:12px 16px;border-radius:12px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#toast.bad{background:var(--bad)} #toast.ok{background:var(--ok)}
+.login{max-width:420px;margin:0 auto;padding:48px 20px}
+.login .logo{width:64px;height:64px;border-radius:18px;background:var(--pri);color:#fff;display:grid;place-items:center;margin-bottom:18px}
+.login .logo svg{width:34px;height:34px}
+.empty{text-align:center;color:var(--muted);padding:28px 10px}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.sep{height:1px;background:var(--line);margin:14px 0}
+.tabsTop{margin-bottom:12px}
+details.more summary{cursor:pointer;color:var(--pri);font-weight:600;padding:10px 2px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="scanWrap" class="hidden">
+  <div class="top"><b id="scanTitle">Scan</b><span id="scanCount" class="badge b-in hidden"></span><button class="iconbtn" data-act="scanClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="reader"></div>
+  <div id="scanMsg">Point the camera at the barcode or QR code</div>
+  <div id="scanList"></div>
+  <div class="bottom">
+    <button class="btn line block" data-act="scanPhoto" style="margin-bottom:10px">Take a photo of the barcode instead</button>
+    <form class="search" id="scanTypeForm"><input id="scanType" placeholder="Or type the code and press Enter" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">OK</button></form>
+  </div>
+</div>
+<div id="dlgWrap" class="hidden"><div id="dlg"></div></div>
+<div id="busy" class="hidden"><div class="spin"></div><div id="busyText">Loading…</div></div>
+<div id="toast" class="hidden"></div>
+<div id="reader-file" class="hidden"></div>
+<input id="labelFile" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="barcodeFile" type="file" accept="image/*" capture="environment" class="hidden">
+
+<script>
+/* =========================================================
+   SETTING: only needed if this page is hosted OUTSIDE Google
+   (e.g. GitHub Pages, for the live camera scanner). Paste the
+   Apps Script web app link (ends with /exec) between the quotes.
+   ========================================================= */
+var API_URL = 'https://script.google.com/macros/s/AKfycbx87dJWrIwUvBgTESUcA0SxaIie8bIjHyzd7YbtibjNVV6D7B8e7dAO1j-z0j48rAo/exec';
+
+/* ---------------- tiny helpers ---------------- */
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function attr(o) { return esc(JSON.stringify(o)); }
+function money(n) { n = Number(n) || 0; return '₹' + Math.round(n).toLocaleString('en-IN'); }
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtD(d) { if (!d) return '-'; return ('0' + d.getDate()).slice(-2) + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
+function fmtDT(d) { if (!d) return '-'; return fmtD(d) + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function dayStart(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function age(d) { return d ? Math.floor((Date.now() - d.getTime()) / 864e5) : 0; }
+function ageText(d) { var n = age(d); return n === 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
+function yes(v) { return v === true || /^(yes|y|true|1)$/i.test(String(v).trim()); }
+function mkey(b, m) { return String(b || '').trim().toUpperCase() + '|' + String(m || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+function cleanCode(s) { return String(s || '').replace(/^(S\/N|SN|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').replace(/\s+/g, '').toUpperCase(); }
+function cleanModel(s) { return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+function can(p) { return !!(S.me && S.me.perms.indexOf(p) !== -1); }
+function catShort(c) { return c === 'Washing Machine' ? 'WM' : c; }
+function catPlural(c) { return c === 'TV' ? 'TVs' : c === 'Fridge' ? 'Fridges' : 'Washing machines'; }
+function lastTouch(p) { var t = [p.added, p.updated, p.checked].filter(Boolean).map(function (d) { return d.getTime(); }); return t.length ? new Date(Math.max.apply(null, t)) : null; }
+function statusBadge(s) { var c = s === 'In Stock' ? 'b-in' : s === 'Sold' ? 'b-sold' : s === 'Damaged' ? 'b-dmg' : 'b-rtc'; return '<span class="badge ' + c + '">' + esc(s) + '</span>'; }
+
+var IC = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>'
+};
+
+/* ---------------- state ---------------- */
+var S = { token: localStorage.getItem('ss_token') || '', me: null, settings: null, pieces: [], models: [], staff: [], categories: ['TV', 'Fridge', 'Washing Machine'],
+  byId: {}, bySerial: {}, modelMap: {}, byBarcode: {}, groups: {}, loadedAt: 0 };
+var NAV = [];                 // screen stack
+var LEARN = ['size', 'type', 'variant', 'star', 'colour', 'mrp', 'country', 'other'];
+var DATE_KEYS = ['added', 'updated', 'checked', 'soldDate'];
+
+/* Field names per product type */
+var CAT = {
+  'TV': { size: ['Screen size', '43" (108 cm)'], type: ['Panel', ['LED', 'QLED', 'OLED', 'Mini LED']], variant: ['Smart / OS', ['Google TV', 'Smart', 'webOS', 'Tizen', 'Non-smart']], star: null },
+  'Fridge': { size: ['Capacity', '265 L'], type: ['Door type', ['Single Door', 'Double Door', 'Triple Door', 'Side by Side', 'French Door']], variant: ['Cooling', ['Frost Free', 'Direct Cool']], star: ['Star rating', '3'] },
+  'Washing Machine': { size: ['Capacity', '7 kg'], type: ['Load type', ['Front Load', 'Top Load', 'Semi Automatic']], variant: ['Feature', ['Inverter', 'In-built heater', 'Steam']], star: ['Star rating', '5'] }
+};
+function fieldLabel(cat, f) {
+  var c = CAT[cat] || CAT.TV;
+  var base = { size: 'Size / capacity', type: 'Type', variant: 'Variant', star: 'Star rating', colour: 'Colour', mrp: 'MRP (₹)', mfg: 'Manufactured', country: 'Made in', other: 'Other details', note: 'Note' };
+  if ((f === 'size' || f === 'type' || f === 'variant' || f === 'star') && c[f]) return c[f][0];
+  return base[f] || f;
+}
+
+/* ---------------- server calls ---------------- */
+function call(fn, args) {
+  return new Promise(function (resolve, reject) {
+    var req = JSON.stringify({ fn: fn, args: args || {}, token: S.token });
+    function handle(text) {
+      var o;
+      try { o = JSON.parse(text); } catch (e) { return reject(new Error('The server gave an unclear reply. Try again.')); }
+      if (o.ok) return resolve(o.data);
+      if (o.login) { logoutLocal(o.error); }
+      reject(new Error(o.error || 'Something went wrong.'));
+    }
+    if (window.google && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(handle).withFailureHandler(function (e) {
+        reject(new Error(/network|NetworkError|failed to fetch/i.test(String(e && e.message || e)) ? 'No internet. Check the connection and try again.' : String(e && e.message || e)));
+      }).api(req);
+    } else if (API_URL) {
+      fetch(API_URL, { method: 'POST', body: req, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
+        .then(function (r) { return r.text(); }).then(handle)
+        .catch(function () { reject(new Error('No internet or the server did not answer. Try again.')); });
+    } else {
+      reject(new Error('This page is not connected. Owner: paste the web app link into API_URL (see the setup guide).'));
+    }
+  });
+}
+
+var busyCount = 0;
+function busy(on, text) {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  $('busy').classList.toggle('hidden', busyCount === 0);
+  if (on) $('busyText').textContent = text || 'Please wait…';
+}
+var toastT;
+function toast(text, kind, ms) {
+  var t = $('toast'); t.textContent = text; t.className = kind || '';
+  clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'hidden'; }, ms || (kind === 'bad' ? 5000 : 2600));
+}
+function run(promise, text, okText) {
+  busy(true, text);
+  return promise.then(function (d) { busy(false); if (okText) toast(okText, 'ok'); return d; },
+    function (e) { busy(false); toast(e.message, 'bad'); throw e; });
+}
+
+/* ---------------- data ---------------- */
+function applyData(d) {
+  S.me = d.me; S.settings = d.settings; S.staff = d.staff || []; S.categories = d.categories || S.categories;
+  S.invKeys = d.inv.keys; S.modKeys = d.models.keys;
+  S.pieces = d.inv.rows.map(rowToPiece);
+  S.models = d.models.rows.map(rowToModel);
+  S.loadedAt = Date.now();
+  rebuild();
+}
+function rowToPiece(r) {
+  var p = {};
+  S.invKeys.forEach(function (k, i) { p[k] = r[i] === null || r[i] === undefined ? '' : r[i]; });
+  DATE_KEYS.forEach(function (k) { p[k] = p[k] ? new Date(p[k]) : null; if (p[k] && isNaN(p[k])) p[k] = null; });
+  ['id', 'serial', 'model', 'brand', 'category', 'location', 'status', 'phone', 'customer', 'salesman', 'mfg', 'barcode', 'size', 'type', 'variant', 'star', 'colour', 'country', 'other', 'note', 'payment'].forEach(function (k) { p[k] = String(p[k]); });
+  if (p.mfg && /^\d{4}-\d\d-\d\dT/.test(p.mfg)) { var md = new Date(p.mfg); p.mfg = MON[md.getMonth()] + ' ' + md.getFullYear(); }
+  return p;
+}
+function rowToModel(r) {
+  var m = {};
+  S.modKeys.forEach(function (k, i) { m[k] = r[i] === null || r[i] === undefined ? '' : r[i]; });
+  m.lastUsed = m.lastUsed ? new Date(m.lastUsed) : null;
+  ['brand', 'model', 'category', 'barcodes', 'size', 'type', 'variant', 'star', 'colour', 'country', 'other'].forEach(function (k) { m[k] = String(m[k]); });
+  return m;
+}
+function upsertPieces(rows) {
+  rows.forEach(function (r) {
+    var p = rowToPiece(r);
+    var i = S.pieces.findIndex(function (x) { return x.id === p.id; });
+    if (i === -1) S.pieces.push(p); else S.pieces[i] = p;
+  });
+  rebuild();
+}
+function upsertModel(row) {
+  if (!row) return;
+  var m = rowToModel(row);
+  var i = S.models.findIndex(function (x) { return mkey(x.brand, x.model) === mkey(m.brand, m.model); });
+  if (i === -1) S.models.push(m); else S.models[i] = m;
+  rebuild();
+}
+function rebuild() {
+  S.byId = {}; S.bySerial = {}; S.modelMap = {}; S.byBarcode = {}; S.groups = {};
+  S.models.forEach(function (m) {
+    var k = mkey(m.brand, m.model);
+    S.modelMap[k] = m;
+    String(m.barcodes || '').split(/[\s,]+/).filter(String).forEach(function (b) { S.byBarcode[b] = k; });
+    S.groups[k] = { key: k, brand: m.brand, model: m.model, category: m.category, size: m.size, m: m, stock: [], damaged: [], sold: [], all: [] };
+  });
+  S.pieces.forEach(function (p) {
+    S.byId[p.id] = p;
+    if (p.serial) S.bySerial[p.serial.toUpperCase()] = p;
+    var k = mkey(p.brand, p.model);
+    var g = S.groups[k] || (S.groups[k] = { key: k, brand: p.brand, model: p.model, category: p.category, size: p.size, m: S.modelMap[k] || null, stock: [], damaged: [], sold: [], all: [] });
+    g.all.push(p);
+    if (p.status === 'In Stock') g.stock.push(p);
+    else if (p.status === 'Damaged') g.damaged.push(p);
+    else if (p.status === 'Sold') g.sold.push(p);
+  });
+}
+function loadData(silent) {
+  var pr = call('getData');
+  if (!silent) pr = run(pr, 'Loading stock…');
+  return pr.then(function (d) { applyData(d); render(); });
+}
+function logoutLocal(reason) {
+  S.token = ''; S.me = null; localStorage.removeItem('ss_token');
+  NAV = [{ name: 'login', p: { reason: reason } }];
+  render();
+}
+
+function alerts() {
+  var dd = S.settings.deadDays, sd = S.settings.staleDays;
+  var inS = S.pieces.filter(function (p) { return p.status === 'In Stock'; });
+  var groups = Object.keys(S.groups).map(function (k) { return S.groups[k]; });
+  var byName = function (a, b) { return (a.brand + a.model).localeCompare(b.brand + b.model); };
+  return {
+    one: groups.filter(function (g) { return g.stock.length === 1; }).sort(byName),
+    out: groups.filter(function (g) { return g.stock.length === 0 && g.m && !yes(g.m.discontinued) && (Number(g.m.timesAdded) > 0 || g.all.length); }).sort(byName),
+    low: groups.filter(function (g) { return g.m && Number(g.m.minQty) > 0 && g.stock.length < Number(g.m.minQty); }).sort(byName),
+    dead: inS.filter(function (p) { return p.added && age(p.added) >= dd; }).sort(function (a, b) { return a.added - b.added; }),
+    stale: inS.filter(function (p) { var t = lastTouch(p); return !t || age(t) >= sd; }).sort(function (a, b) { return (lastTouch(a) || 0) - (lastTouch(b) || 0); }),
+    damaged: S.pieces.filter(function (p) { return p.status === 'Damaged'; })
+  };
+}
+
+/* ---------------- navigation ---------------- */
+function go(name, p, replace) {
+  if (replace) NAV[NAV.length - 1] = { name: name, p: p || {} };
+  else { NAV.push({ name: name, p: p || {} }); history.pushState({ d: NAV.length }, ''); }
+  render(); window.scrollTo(0, 0);
+}
+function tab(name, p) { NAV = [{ name: name, p: p || {} }]; render(); window.scrollTo(0, 0); }
+function back() {
+  if (NAV.length > 1) { NAV.pop(); render(); } else if (NAV[0].name !== 'home' && S.me) { tab('home'); }
+}
+window.addEventListener('popstate', function () {
+  if (!$('dlgWrap').classList.contains('hidden')) { closeDlg(null); history.pushState({}, ''); return; }
+  if (!$('scanWrap').classList.contains('hidden')) { closeScanner(); history.pushState({}, ''); return; }
+  back();
+});
+function cur() { return NAV[NAV.length - 1] || { name: 'home', p: {} }; }
+
+var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 'Add stock', sell: 'Sell', edit: 'Edit piece', modelEdit: 'Edit model',
+  list: 'Alerts', move: 'Move stock', check: 'Stock check', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
+
+function render() {
+  var c = cur();
+  if (!S.me && c.name !== 'login') { NAV = [{ name: 'login', p: {} }]; c = cur(); }
+  var app = $('app');
+  if (c.name === 'login') { app.innerHTML = V.login(c.p); bindAfter(c); return; }
+  var title = c.name === 'home' ? esc(S.settings.shopName) : (c.p.title ? esc(c.p.title) : TITLES[c.name] || '');
+  var head = '<header class="top">' +
+    (NAV.length > 1 ? '<button class="iconbtn" data-act="back" aria-label="Back">' + IC.back + '</button>' : '') +
+    '<h1>' + title + '</h1>' +
+    '<button class="iconbtn" data-act="refresh" aria-label="Refresh">' + IC.refresh + '</button></header>';
+  var body;
+  try { body = (V[c.name] || V.home)(c.p); } catch (e) { console.error(e); body = '<div class="msg bad">Could not show this screen: ' + esc(e.message) + '</div>'; }
+  var root = NAV[0].name;
+  var nb = function (n, ic, label) { return '<button class="' + (root === n && NAV.length === 1 ? 'on' : '') + '" data-act="tab" data-v="' + n + '">' + ic + '<span>' + label + '</span></button>'; };
+  var third = can('reports') ? nb('reports', IC.chart, 'Reports') : can('add') ? '<button data-act="newAdd">' + IC.plus + '<span>Add</span></button>' : nb('list', IC.chart, 'Alerts');
+  app.innerHTML = head + '<main>' + body + '</main>' +
+    '<nav class="bottom"><div class="in">' + nb('home', IC.home, 'Home') + nb('stock', IC.box, 'Stock') +
+    '<button class="scanbtn" data-act="globalScan" aria-label="Scan">' + IC.scan + '</button>' + third + nb('more', IC.more, 'More') + '</div></nav>';
+  bindAfter(c);
+}
+function bindAfter(c) { if (AFTER[c.name]) AFTER[c.name](c.p); }
+
+/* ---------------- dialogs ---------------- */
+var dlgResolve = null;
+function dlg(html, onOpen) {
+  return new Promise(function (resolve) {
+    dlgResolve = resolve;
+    $('dlg').innerHTML = html;
+    $('dlgWrap').classList.remove('hidden');
+    if (onOpen) onOpen($('dlg'));
+  });
+}
+function closeDlg(v) { $('dlgWrap').classList.add('hidden'); var r = dlgResolve; dlgResolve = null; if (r) r(v); }
+$('dlgWrap').addEventListener('click', function (e) { if (e.target.id === 'dlgWrap') closeDlg(null); });
+/* ask({title, text, input:'placeholder', required, ok, danger}) -> text / true / null */
+function ask(o) {
+  var html = '<h3>' + esc(o.title) + '</h3>' + (o.text ? '<div class="muted" style="margin-bottom:8px">' + o.text + '</div>' : '') +
+    (o.input !== undefined ? '<textarea id="dlgIn" class="in" placeholder="' + esc(o.input) + '"></textarea>' : '') +
+    '<div id="dlgErr"></div><div class="dlgBtns"><button class="btn line" data-act="dlgCancel">Cancel</button><button class="btn ' + (o.danger ? 'danger' : '') + '" data-act="dlgOk">' + esc(o.ok || 'OK') + '</button></div>';
+  return dlg(html, function () { var i = $('dlgIn'); if (i) setTimeout(function () { i.focus(); }, 50); })
+    .then(function (v) { return v; });
+}
+function dlgOk() {
+  var i = $('dlgIn');
+  if (i) {
+    var v = i.value.trim();
+    if (!v) { $('dlgErr').innerHTML = '<div class="msg bad">Please write something.</div>'; return; }
+    closeDlg(v);
+  } else closeDlg(true);
+}
+/* choose(title, [{v,label,sub}]) -> v / null */
+function choose(title, opts, text) {
+  var html = '<h3>' + esc(title) + '</h3>' + (text ? '<div class="muted" style="margin-bottom:10px">' + text + '</div>' : '') +
+    opts.map(function (o) { return '<button class="row" style="width:100%;text-align:left" data-act="dlgPick" data-v="' + esc(o.v) + '"><div class="grow"><b>' + esc(o.label) + '</b>' + (o.sub ? '<div class="muted small">' + esc(o.sub) + '</div>' : '') + '</div></button>'; }).join('') +
+    '<button class="btn line block" style="margin-top:6px" data-act="dlgCancel">Cancel</button>';
+  return dlg(html);
+}
+
+/* =========================================================
+   SCREENS
+   ========================================================= */
+var V = {}, AFTER = {};
+
+V.login = function (p) {
+  return '<div class="login"><div class="logo">' + IC.box + '</div>' +
+    '<h2 style="margin:0">Showroom Stock</h2><div class="muted" style="margin-bottom:18px">Log in with your mobile number</div>' +
+    (p.reason ? '<div class="msg warn">' + esc(p.reason) + '</div>' : '') +
+    '<form id="loginForm"><label class="f"><span>Mobile number</span><input class="in" id="lgMobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="14" value="' + esc(localStorage.getItem('ss_mobile') || '') + '"></label>' +
+    '<label class="f"><span>Password</span><input class="in" id="lgPass" type="password" autocomplete="current-password"></label>' +
+    '<div id="lgErr"></div><button class="btn block" style="margin-top:18px">Log in</button></form>' +
+    '<p class="muted small" style="margin-top:22px">Forgot your password? Ask the owner to set a new one.</p></div>';
+};
+AFTER.login = function () {
+  $('loginForm').onsubmit = function (e) {
+    e.preventDefault();
+    var m = $('lgMobile').value, pw = $('lgPass').value;
+    if (!m || !pw) { $('lgErr').innerHTML = '<div class="msg bad">Enter mobile number and password.</div>'; return; }
+    busy(true, 'Logging in…');
+    call('login', { mobile: m, password: pw }).then(function (d) {
+      busy(false);
+      S.token = d.token; localStorage.setItem('ss_token', d.token); localStorage.setItem('ss_mobile', m);
+      applyData(d); NAV = [{ name: 'home', p: {} }]; render();
+    }).catch(function (err) { busy(false); $('lgErr').innerHTML = '<div class="msg bad">' + esc(err.message) + '</div>'; });
+  };
+};
+
+/* ---------- HOME ---------- */
+V.home = function () {
+  var a = alerts();
+  var t0 = dayStart(new Date());
+  var soldToday = S.pieces.filter(function (p) { return p.status === 'Sold' && p.soldDate && p.soldDate >= t0; });
+  var addedToday = S.pieces.filter(function (p) { return p.added && p.added >= t0; });
+  var catTiles = S.categories.map(function (c) {
+    var n = S.pieces.filter(function (p) { return p.status === 'In Stock' && p.category === c; }).length;
+    return '<button class="stat" data-act="openStock" data-v="' + esc(c) + '"><div class="n">' + n + '</div><div class="l">' + esc(catPlural(c)) + ' in stock</div></button>';
+  }).join('');
+  var tile = function (kind, label, n, cls) {
+    return '<button class="alert ' + (n ? cls : 'a-zero') + '" data-go="list" data-p="' + attr({ kind: kind }) + '"><div class="n">' + n + '</div><div class="l">' + label + '</div></button>';
+  };
+  var first = String(S.me.name).split(' ')[0];
+  var qa = [];
+  if (can('add')) qa.push('<button class="btn ghost" data-act="newAdd">' + IC.plus + 'Add stock</button>');
+  if (can('sell')) qa.push('<button class="btn ghost" data-act="sellScan">Sell a piece</button>');
+  if (can('move')) qa.push('<button class="btn ghost" data-go="move">Move stock</button>');
+  if (can('check')) qa.push('<button class="btn ghost" data-go="check">Stock check</button>');
+  return '<div style="margin:2px 2px 12px"><div style="font-size:20px;font-weight:700">Namaste, ' + esc(first) + '</div>' +
+    '<div class="muted small">' + esc(S.me.role) + ' · data from ' + fmtDT(new Date(S.loadedAt)) + '</div></div>' +
+    '<div class="search" data-act="openSearch">' + IC.search + '<span class="muted">Search model, serial, customer…</span></div>' +
+    '<h3>In stock now</h3><div class="grid3">' + catTiles + '</div>' +
+    '<h3>Needs attention</h3><div class="grid3">' +
+    tile('one', 'Only 1 left', a.one.length, 'a-warn') + tile('out', 'Out of stock', a.out.length, 'a-bad') + tile('low', 'Below min stock', a.low.length, 'a-bad') +
+    tile('dead', 'Dead stock (' + S.settings.deadDays + 'd+)', a.dead.length, 'a-warn') + tile('stale', 'Not updated (' + S.settings.staleDays + 'd+)', a.stale.length, 'a-info') + tile('damaged', 'Damaged', a.damaged.length, 'a-bad') +
+    '</div>' +
+    '<h3>Today</h3><div class="grid2">' +
+    '<div class="stat" data-act="todayReport"><div class="n">' + soldToday.length + '</div><div class="l">Sold today' + (can('reports') ? ' · ' + money(soldToday.reduce(function (s, p) { return s + (Number(p.price) || 0); }, 0)) : '') + '</div></div>' +
+    '<div class="stat"><div class="n">' + addedToday.length + '</div><div class="l">Added today</div></div></div>' +
+    (qa.length ? '<h3>Quick actions</h3><div class="grid2">' + qa.join('') + '</div>' : '') +
+    (S.settings.hasGeminiKey || !can('settings') ? '' : '<div class="msg warn" style="margin-top:16px">Label photo reading is off: the Gemini key is not set. See the setup guide, step 4.</div>');
+};
+
+/* ---------- STOCK ---------- */
+var ST = { cat: 'All', loc: 'All', status: 'In Stock', q: '' };
+V.stock = function (p) {
+  if (p.cat) { ST.cat = p.cat; delete p.cat; }
+  if (p.reset) { ST.q = ''; delete p.reset; }
+  var cats = ['All'].concat(S.categories);
+  return '<div class="search">' + IC.search + '<input id="stQ" placeholder="Search model, serial, customer, ID" value="' + esc(ST.q) + '" autocomplete="off"></div>' +
+    '<div class="seg" style="margin-top:10px">' + cats.map(function (c) { return '<button class="' + (ST.cat === c ? 'on' : '') + '" data-act="stCat" data-v="' + esc(c) + '">' + esc(catShort(c)) + '</button>'; }).join('') + '</div>' +
+    '<div class="grid2" style="margin-top:10px"><select class="in" id="stLoc"><option value="All">All locations</option>' + S.settings.locations.map(function (l) { return '<option ' + (ST.loc === l ? 'selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>' +
+    '<select class="in" id="stStatus">' + ['In Stock', 'Damaged', 'Sold', 'Returned to Company', 'All'].map(function (s) { return '<option ' + (ST.status === s ? 'selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+    '<div id="stList" style="margin-top:12px"></div>';
+};
+AFTER.stock = function (p) {
+  var q = $('stQ');
+  q.oninput = function () { ST.q = q.value; stockList(); };
+  $('stLoc').onchange = function () { ST.loc = this.value; stockList(); };
+  $('stStatus').onchange = function () { ST.status = this.value; stockList(); };
+  stockList();
+  if (p.focus) { delete p.focus; q.focus(); }
+};
+function stockList() {
+  var q = ST.q.trim().toUpperCase();
+  var list = S.pieces.filter(function (p) {
+    if (ST.cat !== 'All' && p.category !== ST.cat) return false;
+    if (ST.loc !== 'All' && p.location !== ST.loc) return false;
+    if (ST.status !== 'All' && p.status !== ST.status) return false;
+    return true;
+  });
+  var html = '';
+  if (q) {
+    var direct = list.filter(function (p) {
+      return p.serial.toUpperCase().indexOf(q) !== -1 || p.id.toUpperCase() === q || (p.phone && p.phone.indexOf(q) !== -1 && q.length >= 4) || p.customer.toUpperCase().indexOf(q) !== -1;
+    });
+    if (ST.status !== 'All' && !direct.length) {
+      // search everything if nothing in the chosen status
+      direct = S.pieces.filter(function (p) { return p.serial.toUpperCase().indexOf(q) !== -1 || p.id.toUpperCase() === q || p.customer.toUpperCase().indexOf(q) !== -1 || (p.phone.indexOf(q) !== -1 && q.length >= 4); });
+    }
+    if (direct.length) html += '<h3 style="margin-top:4px">Pieces</h3>' + direct.slice(0, 40).map(pieceRow).join('');
+    list = list.filter(function (p) { return (p.brand + ' ' + p.model + ' ' + p.size + ' ' + p.type + ' ' + p.category).toUpperCase().indexOf(q) !== -1; });
+  }
+  var groups = {};
+  list.forEach(function (p) {
+    var k = mkey(p.brand, p.model);
+    var g = groups[k] || (groups[k] = { key: k, brand: p.brand, model: p.model, category: p.category, size: p.size, n: 0, locs: {} });
+    g.n++; g.locs[p.location] = (g.locs[p.location] || 0) + 1;
+  });
+  var gl = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return (a.brand + a.model).localeCompare(b.brand + b.model); });
+  if (gl.length) {
+    html += '<div class="muted small" style="margin:4px 2px 8px">' + list.length + ' pieces · ' + gl.length + ' models</div>';
+    html += gl.map(function (g) {
+      var locs = Object.keys(g.locs).map(function (l) { return esc(l) + ' ' + g.locs[l]; }).join(' · ');
+      return '<div class="row" data-go="model" data-p="' + attr({ key: g.key }) + '"><div class="grow"><b>' + esc(g.brand + ' ' + g.model) + '</b>' +
+        '<div class="muted small">' + esc(catShort(g.category)) + (g.size ? ' · ' + esc(g.size) : '') + ' · ' + locs + '</div></div><div class="count">' + g.n + '</div></div>';
+    }).join('');
+  }
+  if (!html) html = '<div class="empty">Nothing found.' + (can('add') && !q ? '<br><br><button class="btn" data-act="newAdd">Add stock</button>' : '') + '</div>';
+  $('stList').innerHTML = html;
+}
+function pieceRow(p) {
+  var sub = esc(p.id) + ' · ' + esc(p.location || '-') + ' · ';
+  sub += p.status === 'Sold' ? 'sold ' + fmtD(p.soldDate) + (p.customer ? ' to ' + esc(p.customer) : '') : 'in stock ' + ageText(p.added);
+  return '<div class="row" data-go="piece" data-p="' + attr({ id: p.id }) + '"><div class="grow"><b class="mono">' + esc(p.serial) + '</b>' +
+    '<div class="muted small">' + esc(p.brand + ' ' + p.model) + '</div><div class="muted tiny">' + sub + '</div></div>' + statusBadge(p.status) + '</div>';
+}
+
+/* ---------- MODEL ---------- */
+V.model = function (p) {
+  var g = S.groups[p.key];
+  if (!g) return '<div class="empty">This model is not in the list any more.</div>';
+  var m = g.m || {};
+  var locs = {};
+  g.stock.forEach(function (x) { locs[x.location] = (locs[x.location] || 0) + 1; });
+  var d30 = Date.now() - 30 * 864e5;
+  var sold30 = g.sold.filter(function (x) { return x.soldDate && x.soldDate.getTime() >= d30; }).length;
+  var cat = g.category;
+  var kv = [['Type', esc(cat)]];
+  ['size', 'type', 'variant', 'star', 'colour'].forEach(function (f) { if (m[f]) kv.push([fieldLabel(cat, f), esc(m[f])]); });
+  if (m.mrp) kv.push(['MRP', money(m.mrp)]);
+  if (m.country) kv.push(['Made in', esc(m.country)]);
+  if (Number(m.minQty) > 0) kv.push(['Min stock', esc(m.minQty)]);
+  if (m.barcodes) kv.push(['Product barcode', '<span class="mono">' + esc(m.barcodes) + '</span>']);
+  if (yes(m.discontinued)) kv.push(['Status', 'Discontinued (not re-ordering)']);
+  var btns = '';
+  if (can('add')) btns += '<button class="btn" data-act="addOfModel" data-v="' + esc(p.key) + '">' + IC.plus + 'Add pieces</button>';
+  if (can('library') && g.m) btns += '<button class="btn ghost" data-go="modelEdit" data-p="' + attr({ key: p.key }) + '">Edit MRP / min stock</button>';
+  return '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
+    '<div class="grid3" style="margin:12px 0"><div class="stat"><div class="n">' + g.stock.length + '</div><div class="l">In stock</div></div>' +
+    '<div class="stat"><div class="n">' + sold30 + '</div><div class="l">Sold in 30 days</div></div>' +
+    '<div class="stat"><div class="n">' + g.damaged.length + '</div><div class="l">Damaged</div></div></div>' +
+    (Object.keys(locs).length ? '<div class="chips" style="margin-bottom:12px">' + Object.keys(locs).map(function (l) { return '<span class="chip">' + esc(l) + ': <b>' + locs[l] + '</b></span>'; }).join('') + '</div>' : '') +
+    '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
+    (btns ? '<div class="actions">' + btns + '</div>' : '') +
+    '<h3>Pieces in stock (' + g.stock.length + ')</h3>' + (g.stock.slice().sort(function (a, b) { return a.added - b.added; }).map(pieceRow).join('') || '<div class="empty">None in stock.</div>') +
+    (g.damaged.length ? '<h3>Damaged</h3>' + g.damaged.map(pieceRow).join('') : '') +
+    (g.sold.length ? '<details class="more"><summary>Sold pieces (' + g.sold.length + ')</summary>' + g.sold.slice().sort(function (a, b) { return b.soldDate - a.soldDate; }).slice(0, 50).map(pieceRow).join('') + '</details>' : '');
+};
+
+V.modelEdit = function (p) {
+  var g = S.groups[p.key]; var m = g && g.m;
+  if (!m) return '<div class="empty">Model not found.</div>';
+  var cat = m.category;
+  var fields = ['size', 'type', 'variant'].concat(CAT[cat] && CAT[cat].star ? ['star'] : []).concat(['colour', 'mrp', 'country', 'other']);
+  return '<h2>' + esc(m.brand + ' ' + m.model) + '</h2><div class="muted small">Changes here are remembered for the next time this model is added.</div>' +
+    fields.map(function (f) { return inputField('me_' + f, fieldLabel(cat, f), m[f], f); }).join('') +
+    '<label class="f"><span>Minimum stock (alert when below this, 0 = off)</span><input class="in" id="me_minQty" type="number" inputmode="numeric" min="0" value="' + esc(m.minQty) + '"></label>' +
+    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="me_disc" ' + (yes(m.discontinued) ? 'checked' : '') + ' style="width:22px;height:22px"> <span style="margin:0">Discontinued (hide from "Out of stock")</span></label>' +
+    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="me_apply" style="width:22px;height:22px"> <span style="margin:0">Also change the ' + g.stock.length + ' pieces in stock (e.g. new MRP)</span></label>' +
+    '<button class="btn block" style="margin-top:18px" data-act="saveModel" data-v="' + esc(p.key) + '">Save</button>';
+};
+function inputField(id, label, value, f, extraClass) {
+  var list = '';
+  var cat = (window.F && F.category) || 'TV';
+  return '<label class="f"><span>' + esc(label) + '</span><input class="in ' + (extraClass || '') + '" id="' + id + '" value="' + esc(value) + '"' +
+    (f === 'mrp' || f === 'star' ? ' inputmode="numeric"' : '') + ' autocomplete="off"></label>' + list;
+}
+
+/* ---------- PIECE ---------- */
+V.piece = function (p) {
+  var x = S.byId[p.id];
+  if (!x) return '<div class="empty">Piece not found (maybe deleted). Tap refresh.</div>';
+  var cat = x.category;
+  var kv = [['Stock ID', esc(x.id)], ['Serial', '<b class="mono">' + esc(x.serial) + '</b>'], ['Brand', esc(x.brand)], ['Model', esc(x.model)], ['Type', esc(cat)]];
+  ['size', 'type', 'variant', 'star', 'colour'].forEach(function (f) { if (x[f]) kv.push([fieldLabel(cat, f), esc(x[f])]); });
+  if (x.mrp) kv.push(['MRP', money(x.mrp)]);
+  if (x.mfg) kv.push(['Manufactured', esc(x.mfg)]);
+  if (x.country) kv.push(['Made in', esc(x.country)]);
+  kv.push(['Location', '<b>' + esc(x.location || '-') + '</b>']);
+  kv.push(['Added', fmtDT(x.added) + ' by ' + esc(x.addedBy)]);
+  if (x.updated) kv.push(['Last change', fmtDT(x.updated) + ' by ' + esc(x.updatedBy)]);
+  if (x.checked) kv.push(['Last checked', fmtDT(x.checked)]);
+  if (x.status === 'Sold') {
+    kv.push(['Sold', fmtDT(x.soldDate)]);
+    kv.push(['Price', money(x.price) + ' · ' + esc(x.payment)]);
+    kv.push(['Customer', esc(x.customer) + (x.phone ? ' · <a href="tel:' + esc(x.phone) + '">' + esc(x.phone) + '</a>' : '')]);
+    kv.push(['Salesman', esc(x.salesman)]);
+  }
+  if (x.other) kv.push(['Other', esc(x.other)]);
+  if (x.note) kv.push(['Notes', esc(x.note).replace(/ \|\| /g, '<br>')]);
+  if (x.photo) kv.push(['Label photo', '<a href="' + esc(x.photo) + '" target="_blank">Open photo</a>']);
+  var a = [];
+  var st = x.status;
+  if (st === 'In Stock' && can('sell')) a.push('<button class="btn okb wide" data-go="sell" data-p="' + attr({ id: x.id }) + '">Sell this piece</button>');
+  if ((st === 'In Stock' || st === 'Damaged') && can('move')) a.push('<button class="btn ghost" data-act="movePiece" data-v="' + esc(x.id) + '">Move</button>');
+  if (st === 'In Stock' && can('damage')) a.push('<button class="btn ghost" data-act="pieceAct" data-v="markDamaged">Mark damaged</button>');
+  if (st === 'Damaged' && can('damage')) a.push('<button class="btn ghost" data-act="pieceAct" data-v="restorePiece">Repaired, back in stock</button>');
+  if ((st === 'In Stock' || st === 'Damaged') && can('return')) a.push('<button class="btn ghost" data-act="pieceAct" data-v="returnToCompany">Return to company</button>');
+  if (st === 'Sold' && can('return')) a.push('<button class="btn ghost" data-act="pieceAct" data-v="customerReturn">Customer returned it</button>');
+  if (can('edit')) a.push('<button class="btn ghost" data-go="edit" data-p="' + attr({ id: x.id }) + '">Edit details</button>');
+  if (can('log')) a.push('<button class="btn line" data-act="history" data-v="' + esc(x.id) + '">History</button>');
+  if (st === 'Sold' && can('undo')) a.push('<button class="btn line" data-act="pieceAct" data-v="undoSale">Undo sale</button>');
+  if (can('delete')) a.push('<button class="btn line" style="color:var(--bad)" data-act="pieceAct" data-v="deletePiece">Delete</button>');
+  if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(mkey(x.brand, x.model)) + '">Add another piece of this model</button>');
+  return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' + statusBadge(st) + '<span class="badge b-cat">' + esc(cat) + '</span>' +
+    (st === 'In Stock' ? '<span class="muted small">in stock ' + ageText(x.added) + '</span>' : '') + '</div>' +
+    '<h2 style="margin:4px 0 12px">' + esc(x.brand + ' ' + x.model) + '</h2>' +
+    '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
+    '<div class="actions">' + a.join('') + '</div>' +
+    '<div style="margin-top:10px"><a class="small muted" data-go="model" data-p="' + attr({ key: mkey(x.brand, x.model) }) + '" style="cursor:pointer;text-decoration:underline">See all pieces of this model</a></div>';
+};
+
+var PIECE_ACTIONS = {
+  markDamaged: { title: 'Mark as damaged', input: 'What is damaged? (e.g. screen crack, dent on door)', ok: 'Mark damaged', done: 'Marked damaged' },
+  restorePiece: { title: 'Back in stock', input: undefined, text: 'The piece is repaired / OK and can be sold again.', ok: 'Back in stock', done: 'Back in stock' },
+  returnToCompany: { title: 'Return to company', input: 'Reason / company return number', ok: 'Returned', done: 'Marked returned to company' },
+  customerReturn: { title: 'Customer returned it', input: 'Why did the customer return it?', ok: 'Take it back', done: 'Taken back into stock' },
+  undoSale: { title: 'Undo this sale?', text: 'Use this only if the sale was entered by mistake. The piece goes back to stock. The old sale stays in the notes and the activity log.', ok: 'Undo sale', done: 'Sale undone', danger: true },
+  deletePiece: { title: 'Delete this piece?', input: 'Why? (e.g. entered twice by mistake)', text: 'Deleting removes the row from the sheet. A copy stays in the activity log.', ok: 'Delete', done: 'Deleted', danger: true }
+};
+function pieceAction(fn) {
+  var id = cur().p.id; var A = PIECE_ACTIONS[fn];
+  var extra = '';
+  var o = { title: A.title, text: A.text, input: A.input, ok: A.ok, danger: A.danger };
+  var flow = fn === 'customerReturn'
+    ? choose('Customer returned it', [{ v: 'ok', label: 'Piece is OK', sub: 'Goes back to stock, can be sold again' }, { v: 'dmg', label: 'Piece is damaged', sub: 'Goes to the damaged list' }])
+      .then(function (c) { if (!c) return null; extra = c; return ask(o); })
+    : ask(o);
+  flow.then(function (v) {
+    if (!v) return;
+    var args = { id: id };
+    if (fn === 'deletePiece') args.reason = v; else if (v !== true) args.note = v;
+    if (fn === 'customerReturn') args.damaged = extra === 'dmg';
+    run(call(fn, args), 'Saving…', A.done).then(function (d) {
+      if (fn === 'deletePiece') {
+        S.pieces = S.pieces.filter(function (x) { return x.id !== id; }); rebuild(); back();
+      } else { upsertPieces([d.piece]); render(); }
+    });
+  });
+}
+
+/* ---------- SELL ---------- */
+V.sell = function (p) {
+  var x = S.byId[p.id];
+  if (!x) return '<div class="empty">Piece not found.</div>';
+  if (x.status !== 'In Stock') return '<div class="msg bad">This piece is "' + esc(x.status) + '". It cannot be sold.</div>';
+  var sm = S.staff.map(function (s) { return s.name; });
+  var defSm = (S.me.role !== 'Godown' && sm.indexOf(S.me.name) !== -1) ? S.me.name : '';
+  return '<div class="card"><b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.id) + ' · ' + esc(x.location) + '</div>' +
+    (x.mrp ? '<div class="small" style="margin-top:4px">MRP ' + money(x.mrp) + '</div>' : '') + '</div>' +
+    '<div class="msg info">All details are required to sell.</div>' +
+    '<label class="f"><span>Sale price (₹)</span><input class="in" id="sl_price" inputmode="numeric" autocomplete="off" placeholder="e.g. 32500"></label>' +
+    '<label class="f"><span>Payment</span></label><div class="chips" id="sl_pay">' + S.settings.paymentTypes.map(function (t) { return '<button class="chip" data-act="slPay" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+    '<label class="f"><span>Customer name</span><input class="in" id="sl_name" autocomplete="off" autocapitalize="words"></label>' +
+    '<label class="f"><span>Customer mobile</span><input class="in" id="sl_phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="off"></label>' +
+    '<label class="f"><span>Salesman</span><select class="in" id="sl_sm"><option value="">Choose…</option>' + sm.map(function (n) { return '<option ' + (n === defSm ? 'selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f"><span>Note (optional)</span><input class="in" id="sl_note" placeholder="e.g. delivery tomorrow, EMI from Bajaj"></label>' +
+    '<div id="sl_err"></div><button class="btn okb block" style="margin-top:18px" data-act="confirmSell" data-v="' + esc(x.id) + '">Confirm sale</button>';
+};
+var slPay = '';
+AFTER.sell = function () { slPay = ''; };
+function confirmSell(id) {
+  var x = S.byId[id];
+  var sale = { price: $('sl_price').value, payment: slPay, customer: $('sl_name').value.trim(), phone: $('sl_phone').value, salesman: $('sl_sm').value, note: $('sl_note').value.trim() };
+  var err = [];
+  var price = Number(String(sale.price).replace(/[^\d.]/g, ''));
+  var phone = String(sale.phone).replace(/\D/g, '').slice(-10);
+  if (!(price > 0)) err.push('sale price');
+  if (!sale.payment) err.push('payment type');
+  if (sale.customer.length < 2) err.push('customer name');
+  if (!/^[6-9]\d{9}$/.test(phone)) err.push('10-digit customer mobile');
+  if (!sale.salesman) err.push('salesman');
+  if (err.length) { $('sl_err').innerHTML = '<div class="msg bad">Please fill: ' + err.join(', ') + '.</div>'; return; }
+  var warn = x.mrp && price > Number(x.mrp) ? '<div class="msg warn">Price is more than MRP (' + money(x.mrp) + ').</div>' : '';
+  ask({ title: 'Confirm sale', text: warn + esc(x.brand + ' ' + x.model) + '<br>Serial <b class="mono">' + esc(x.serial) + '</b><br><b>' + money(price) + '</b> · ' + esc(sale.payment) + '<br>' + esc(sale.customer) + ' · ' + phone + '<br>Salesman: ' + esc(sale.salesman), ok: 'Yes, sold' })
+    .then(function (ok) {
+      if (!ok) return;
+      run(call('sellPiece', { id: id, sale: sale }), 'Saving sale…', 'Sold ✓').then(function (d) { upsertPieces([d.piece]); go('piece', { id: id }, true); });
+    });
+}
+
+/* ---------- EDIT PIECE ---------- */
+V.edit = function (p) {
+  var x = S.byId[p.id];
+  if (!x) return '<div class="empty">Piece not found.</div>';
+  var cat = x.category;
+  var f = ['brand', 'model', 'serial', 'size', 'type', 'variant'].concat(CAT[cat] && CAT[cat].star ? ['star'] : []).concat(['colour', 'mrp', 'mfg', 'country', 'other', 'note']);
+  var lab = { brand: 'Brand', model: 'Model', serial: 'Serial' };
+  var html = '<label class="f"><span>Product type</span><select class="in" id="ed_category">' + S.categories.map(function (c) { return '<option ' + (c === cat ? 'selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
+  html += f.map(function (k) { return inputField('ed_' + k, lab[k] || fieldLabel(cat, k), x[k], k); }).join('');
+  if (x.status === 'Sold' && can('undo')) {
+    html += '<h3>Sale details (owner only)</h3>' + [['price', 'Sale price'], ['payment', 'Payment'], ['customer', 'Customer name'], ['phone', 'Customer mobile'], ['salesman', 'Salesman']].map(function (k) { return inputField('ed_' + k[0], k[1], x[k[0]], k[0]); }).join('');
+  }
+  return html + '<div class="muted small" style="margin-top:10px">Model details you change here are also remembered for the next piece of this model.</div>' +
+    '<button class="btn block" style="margin-top:16px" data-act="saveEdit" data-v="' + esc(x.id) + '">Save changes</button>';
+};
+function saveEdit(id) {
+  var x = S.byId[id]; var fields = {};
+  document.querySelectorAll('[id^="ed_"]').forEach(function (el) {
+    var k = el.id.slice(3); var v = el.value.trim();
+    if (String(x[k] === undefined ? '' : x[k]) !== v) fields[k] = v;
+  });
+  if (!Object.keys(fields).length) { toast('Nothing changed'); back(); return; }
+  run(call('editPiece', { id: id, fields: fields }), 'Saving…', 'Saved ✓').then(function (d) {
+    upsertPieces([d.piece]); if (d.model) upsertModel(d.model); back();
+  });
+}
+
+/* ---------- ADD STOCK (with learning) ---------- */
+var F = null;
+function newForm(keep) {
+  var last = JSON.parse(localStorage.getItem('ss_lastAdd') || '{}');
+  F = { category: last.category || 'TV', brand: '', model: '', size: '', type: '', variant: '', star: '', colour: '', mrp: '', mfg: '', country: '', other: '', note: '',
+    location: last.location || '', barcode: '', serials: [], src: {}, unsure: [], photo: null, info: '' };
+  if (keep) Object.keys(keep).forEach(function (k) { F[k] = keep[k]; });
+  if (S.settings.locations.indexOf(F.location) === -1) F.location = S.settings.locations[0];
+}
+function brandsFor(cat) {
+  var c = {};
+  S.models.forEach(function (m) { if (!cat || m.category === cat) c[m.brand] = (c[m.brand] || 0) + (Number(m.timesAdded) || 1); });
+  return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; });
+}
+function applyBrand(brand) {
+  var known = brandsFor('').filter(function (b) { return b.toLowerCase() === String(brand).trim().toLowerCase(); })[0];
+  F.brand = known || String(brand).trim();
+  F.src.brand = 'user';
+  if (F.model && S.modelMap[mkey(F.brand, F.model)]) { applyModel(); return; }
+  var ms = S.models.filter(function (m) { return m.brand.toLowerCase() === F.brand.toLowerCase() && m.category === F.category; })
+    .sort(function (a, b) { return (b.lastUsed || 0) - (a.lastUsed || 0); });
+  var m = ms[0];
+  if (!m) { F.info = F.brand ? 'New brand. Fill the details once; next time they fill in by themselves.' : ''; return; }
+  LEARN.forEach(function (f) {
+    if (!F[f] || F.src[f] === 'brand' || F.src[f] === 'model') { F[f] = m[f]; F.src[f] = m[f] ? 'brand' : undefined; }
+  });
+  F.info = 'brand';
+}
+function applyModel() {
+  F.model = cleanModel(F.model);
+  var m = S.modelMap[mkey(F.brand, F.model)];
+  if (!m && F.model) {
+    // model typed without brand (or brand typed differently): search by model only
+    var hits = S.models.filter(function (x) { return cleanModel(x.model) === F.model; });
+    if (hits.length === 1) { m = hits[0]; F.brand = m.brand; }
+  }
+  if (!m) {
+    if (F.model) F.info = F.brand && S.models.some(function (x) { return x.brand.toLowerCase() === F.brand.toLowerCase(); }) ? 'brand-new-model' : 'new';
+    return false;
+  }
+  if (m.category && S.categories.indexOf(m.category) !== -1) F.category = m.category;
+  LEARN.forEach(function (f) {
+    if (F.src[f] === 'user' || F.src[f] === 'label') { if (F[f]) return; }
+    if (m[f] !== '' && m[f] !== undefined) { F[f] = m[f]; F.src[f] = 'model'; }
+  });
+  F.info = 'model';
+  return true;
+}
+function isEan(code) {
+  if (!/^\d{13}$/.test(code)) return false;
+  var s = 0;
+  for (var i = 0; i < 12; i++) s += Number(code[i]) * (i % 2 ? 3 : 1);
+  return (10 - s % 10) % 10 === Number(code[12]);
+}
+function parseLabelCode(code) {
+  var out = {};
+  if (!/[:=;\n|]/.test(code)) return out;
+  var sm = code.match(/(?:S\/?N|SR\.?\s*NO\.?|SERIAL(?:\s*(?:NO\.?|NUMBER))?)\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);
+  var mm = code.match(/MODEL(?:\s*(?:NO\.?|NAME|NUMBER))?\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/\.]{2,}(?: [A-Z0-9\-\/\.]+)?)/i);
+  if (sm) out.serial = cleanCode(sm[1]);
+  if (mm) out.model = cleanModel(mm[1]);
+  return out;
+}
+/* A code was scanned on the Add screen. mode: 'smart' (main scan button) or 'serial' (serial scanner). Returns a message for the scanner screen. */
+function addCode(code, mode) {
+  code = String(code || '').trim();
+  if (!code) return { kind: 'bad', text: 'Empty code' };
+  if (/^https?:\/\//i.test(code)) return { kind: 'warn', text: 'That QR is a website link, not a serial. Scan the serial barcode.' };
+  var parsed = parseLabelCode(code);
+  if (parsed.model || parsed.serial) {
+    var said = [];
+    if (parsed.model && !F.model) { F.model = parsed.model; applyModel(); said.push('model ' + parsed.model); }
+    if (parsed.serial) { var r = addSerial(parsed.serial); said.push(r.text); }
+    return { kind: 'ok', text: 'Read ' + said.join(', ') };
+  }
+  var digits = /^\d+$/.test(code);
+  if (digits && S.byBarcode[code]) {
+    var m = S.modelMap[S.byBarcode[code]];
+    F.brand = m.brand; F.model = m.model; F.barcode = code; F.src.brand = 'model'; applyModel();
+    return { kind: 'ok', text: 'Product barcode: ' + m.brand + ' ' + m.model + '. Now scan the SERIAL.' };
+  }
+  if (isEan(code) && mode !== 'serial-force') {
+    F.barcode = code;
+    return { kind: 'warn', text: 'That is the product barcode (EAN), not the serial. Saved it for this model. Now scan the SERIAL barcode.' };
+  }
+  if (mode === 'smart' && !F.model) {
+    var up = cleanModel(code);
+    var hits = S.models.filter(function (x) { return cleanModel(x.model) === up; });
+    if (hits.length) { F.brand = hits[0].brand; F.model = hits[0].model; applyModel(); return { kind: 'ok', text: 'Model ' + hits[0].model + ' found. Now scan the SERIAL.' }; }
+  }
+  return addSerial(code);
+}
+function addSerial(s) {
+  s = cleanCode(s);
+  if (s.length < 4) return { kind: 'bad', text: 'Too short for a serial: ' + s };
+  if (F.serials.indexOf(s) !== -1) return { kind: 'warn', text: s + ' is already in the list' };
+  var ex = S.bySerial[s];
+  F.serials.push(s);
+  if (ex) return { kind: 'bad', text: s + ' is ALREADY saved as ' + ex.id + ' (' + ex.status + '). It will be skipped.' };
+  if (F.model && cleanModel(s) === cleanModel(F.model)) return { kind: 'warn', text: 'Added ' + s + ' but it looks like the MODEL number. Check it.' };
+  return { kind: 'ok', text: 'Serial ' + s + ' added (' + F.serials.length + ')' };
+}
+
+V.add = function (p) {
+  if (!F || p.fresh) { newForm(p.keep); delete p.fresh; delete p.keep; }
+  var cat = F.category, C = CAT[cat];
+  var brands = brandsFor(cat);
+  var models = S.models.filter(function (m) { return m.category === cat && (!F.brand || m.brand.toLowerCase() === F.brand.toLowerCase()); });
+  var info = '';
+  if (F.info === 'model') info = '<div class="msg ok"><b>Known model.</b> All details filled from memory. Just scan the serial number(s) and save.</div>';
+  else if (F.info === 'brand') info = '<div class="msg warn">Details copied from the last <b>' + esc(F.brand) + '</b> ' + esc(cat.toLowerCase()) + '. Enter the <b>model</b> and <b>serial</b>, and check the yellow boxes.</div>';
+  else if (F.info === 'brand-new-model') info = '<div class="msg warn"><b>New ' + esc(F.brand) + ' model.</b> Check the details once. Next time this model fills in by itself.</div>';
+  else if (F.info === 'new') info = '<div class="msg info"><b>New model.</b> Fill the details once, or take a photo of the label. Next time it fills in by itself.</div>';
+  else if (F.info) info = '<div class="msg info">' + esc(F.info) + '</div>';
+  var cls = function (f) { return (F.unsure.indexOf(f) !== -1 ? 'unsure' : F.src[f] ? 'src-' + F.src[f] : ''); };
+  var fld = function (f, label, ph, opts) {
+    var dl = opts ? '<datalist id="dl_' + f + '">' + opts.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' : '';
+    return '<label class="f"><span>' + esc(label) + '</span><input class="in ' + cls(f) + '" data-f="' + f + '" value="' + esc(F[f]) + '" placeholder="' + esc(ph || '') + '"' +
+      (opts ? ' list="dl_' + f + '"' : '') + (f === 'mrp' || f === 'star' ? ' inputmode="numeric"' : '') + ' autocomplete="off"></label>' + dl;
+  };
+  var details = fld('size', C.size[0], C.size[1]) + fld('type', C.type[0], '', C.type[1]) + fld('variant', C.variant[0], '', C.variant[1]) +
+    (C.star ? fld('star', C.star[0], C.star[1]) : '') + fld('colour', 'Colour', '') + fld('mrp', 'MRP (₹)', '') + fld('mfg', 'Manufactured (month & year)', 'Jan 2026') +
+    fld('country', 'Made in', 'India') + fld('other', 'Other details', '');
+  var filled = LEARN.filter(function (f) { return F[f]; }).length;
+  var openDetails = !(F.info === 'model') || F.unsure.length;
+  var dupCount = F.serials.filter(function (s) { return S.bySerial[s]; }).length;
+  var newCount = F.serials.length - dupCount;
+  return '<div class="seg">' + S.categories.map(function (c) { return '<button class="' + (c === cat ? 'on' : '') + '" data-act="addCat" data-v="' + esc(c) + '">' + esc(c === 'Washing Machine' ? 'Washing M.' : c) + '</button>'; }).join('') + '</div>' +
+    '<div class="grid2" style="margin-top:12px"><button class="btn" data-act="addScan">' + IC.scan + 'Scan code</button>' +
+    '<button class="btn ghost" data-act="addPhoto"' + (S.settings.hasGeminiKey ? '' : ' disabled') + '>' + IC.camera + 'Photo of label</button></div>' +
+    info +
+    '<label class="f"><span>Brand</span></label><div class="chips">' + brands.slice(0, 8).map(function (b) { return '<button class="chip ' + (F.brand.toLowerCase() === b.toLowerCase() ? 'on' : '') + '" data-act="addBrand" data-v="' + esc(b) + '">' + esc(b) + '</button>'; }).join('') + '</div>' +
+    '<input class="in ' + cls('brand') + '" id="addBrandIn" style="margin-top:8px" placeholder="' + (brands.length ? 'Other brand…' : 'Brand, e.g. Whirlpool') + '" value="' + esc(brands.some(function (b) { return b.toLowerCase() === F.brand.toLowerCase(); }) ? '' : F.brand) + '" list="dl_brands" autocomplete="off">' +
+    '<datalist id="dl_brands">' + brandsFor('').map(function (b) { return '<option value="' + esc(b) + '">'; }).join('') + '</datalist>' +
+    '<label class="f"><span>Model number</span><input class="in ' + cls('model') + '" id="addModelIn" value="' + esc(F.model) + '" list="dl_models" autocomplete="off" autocapitalize="characters" placeholder="Type or scan"></label>' +
+    '<datalist id="dl_models">' + models.map(function (m) { return '<option value="' + esc(m.model) + '">' + esc(m.brand + ' · ' + (m.size || '')) + '</option>'; }).join('') + '</datalist>' +
+    '<details class="more" ' + (openDetails ? 'open' : '') + '><summary>Details (' + filled + ' of ' + LEARN.length + ' filled)</summary>' + details +
+    '<div class="legend"><span><i style="background:var(--okSoft)"></i>remembered for this model</span><span><i style="background:var(--warnSoft)"></i>copied from same brand, check</span><span><i style="background:var(--infoSoft)"></i>read from photo</span><span><i style="background:var(--badSoft)"></i>photo unclear, check</span></div></details>' +
+    '<label class="f"><span>Location</span></label><div class="chips">' + S.settings.locations.map(function (l) { return '<button class="chip ' + (F.location === l ? 'on' : '') + '" data-act="addLoc" data-v="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
+    '<label class="f"><span>Serial number(s): one per piece</span></label>' +
+    '<form class="search" id="serialForm"><input id="serialIn" placeholder="Type serial and press Enter" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">Add</button></form>' +
+    '<button class="btn ghost block" style="margin-top:8px" data-act="addScanSerials">' + IC.scan + 'Scan serials (many pieces)</button>' +
+    '<div class="serials">' + F.serials.map(function (s, i) { var ex = S.bySerial[s]; return '<span class="serial ' + (ex ? 'dup' : '') + '" title="' + (ex ? 'Already saved as ' + esc(ex.id) : '') + '">' + esc(s) + (ex ? ' (already ' + esc(ex.id) + ')' : '') + '<button data-act="rmSerial" data-v="' + i + '" aria-label="Remove">×</button></span>'; }).join('') + '</div>' +
+    (F.barcode ? '<div class="muted small" style="margin-top:8px">Product barcode: <span class="mono">' + esc(F.barcode) + '</span> (will be remembered for this model)</div>' : '') +
+    '<button class="btn okb block" style="margin-top:18px" data-act="saveAdd"' + (newCount ? '' : ' disabled') + '>' + (newCount ? 'Save ' + newCount + ' piece' + (newCount > 1 ? 's' : '') : 'Add a serial to save') + '</button>' +
+    '<button class="btn line block" style="margin-top:10px" data-act="clearAdd">Start a different model</button>';
+};
+AFTER.add = function () {
+  var bi = $('addBrandIn'), mi = $('addModelIn');
+  bi.onchange = function () { if (bi.value.trim()) { applyBrand(bi.value); render(); } };
+  mi.onchange = function () { F.model = mi.value; F.src.model = 'user'; applyModel(); render(); };
+  document.querySelectorAll('[data-f]').forEach(function (el) {
+    el.oninput = function () { F[el.dataset.f] = el.value; F.src[el.dataset.f] = 'user'; F.unsure = F.unsure.filter(function (u) { return u !== el.dataset.f; }); el.className = 'in'; };
+  });
+  $('serialForm').onsubmit = function (e) {
+    e.preventDefault();
+    var v = $('serialIn').value.trim(); if (!v) return;
+    var r = addCode(v, 'serial-force'); toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '');
+    render(); setTimeout(function () { var s = $('serialIn'); if (s) s.focus(); }, 30);
+  };
+};
+function saveAdd() {
+  var miss = [];
+  if (!F.brand) miss.push('brand');
+  if (!F.model) miss.push('model number');
+  var serials = F.serials.filter(function (s) { return !S.bySerial[s]; });
+  if (!serials.length) miss.push('serial number');
+  if (miss.length) { toast('Please fill: ' + miss.join(', '), 'bad'); return; }
+  var piece = {};
+  ['category', 'brand', 'model', 'size', 'type', 'variant', 'star', 'colour', 'mrp', 'mfg', 'country', 'other', 'location', 'note', 'barcode'].forEach(function (k) { piece[k] = F[k]; });
+  var args = { piece: piece, serials: serials };
+  if (F.photo && S.settings.savePhotos) args.photo = F.photo;
+  run(call('addPieces', args), 'Saving ' + serials.length + ' piece' + (serials.length > 1 ? 's' : '') + '…').then(function (d) {
+    upsertPieces(d.added); upsertModel(d.model);
+    localStorage.setItem('ss_lastAdd', JSON.stringify({ category: F.category, location: F.location }));
+    var ids = d.added.map(function (r) { return r[0]; });
+    var msg = 'Saved ' + ids.length + ': ' + ids.slice(0, 4).join(', ') + (ids.length > 4 ? '…' : '');
+    if (d.skipped.length) msg += '. Skipped ' + d.skipped.length + ' already saved.';
+    toast(msg, d.added.length ? 'ok' : 'bad', 4000);
+    // keep the model, ready for the next piece of the same model
+    F.serials = []; F.photo = null; F.unsure = []; F.mfg = F.mfg; F.info = 'model';
+    LEARN.forEach(function (f) { if (F[f]) F.src[f] = 'model'; });
+    render();
+  });
+}
+
+/* ---------- label photo ---------- */
+function prepareImage(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function () {
+      var max = 1800, w = im.naturalWidth, h = im.naturalHeight;
+      var scale = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      var ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0, c.width, c.height);
+      var small = Math.min(1, 1200 / Math.max(c.width, c.height));
+      var c2 = document.createElement('canvas');
+      c2.width = Math.round(c.width * small); c2.height = Math.round(c.height * small);
+      c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
+      var dataUrl = c2.toDataURL('image/jpeg', 0.85);
+      URL.revokeObjectURL(url);
+      codesFromCanvas(c).then(function (codes) { resolve({ base64: dataUrl.split(',')[1], codes: codes }); });
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not open that photo.')); };
+    im.src = url;
+  });
+}
+function codesFromCanvas(c) {
+  var codes = [];
+  try {
+    if (window.jsQR) {
+      var d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      var q = jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+      if (q && q.data) codes.push(q.data);
+    }
+  } catch (e) {}
+  if (!('BarcodeDetector' in window)) return Promise.resolve(codes);
+  return new Promise(function (resolve) {
+    var done = false, fin = function () { if (!done) { done = true; resolve(codes); } };
+    setTimeout(fin, 2500);
+    try {
+      new BarcodeDetector().detect(c).then(function (found) {
+        found.forEach(function (b) { if (b.rawValue && codes.indexOf(b.rawValue) === -1) codes.push(b.rawValue); });
+      }).catch(function () {}).then(fin);
+    } catch (e) { fin(); }
+  });
+}
+$('labelFile').addEventListener('change', function () {
+  var file = this.files && this.files[0]; this.value = '';
+  if (!file) return;
+  busy(true, 'Reading the label…');
+  var t0 = Date.now();
+  var tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); $('busyText').textContent = 'Reading the label… ' + s + 's' + (s > 12 ? ' (Google is busy, trying again)' : ''); }, 1000);
+  prepareImage(file).then(function (img) {
+    return call('readLabel', { base64: img.base64, mime: 'image/jpeg', codes: img.codes }).then(function (d) { return { d: d, img: img }; });
+  }).then(function (r) {
+    clearInterval(tick); busy(false);
+    var d = r.d;
+    if (d.is_label === false) { toast('That does not look like a product label. Try again or type the details.', 'bad'); return; }
+    F.photo = r.img.base64;
+    if (d.category && S.categories.indexOf(d.category) !== -1) F.category = d.category;
+    if (d.brand) { var kb = brandsFor('').filter(function (b) { return b.toLowerCase() === d.brand.toLowerCase(); })[0]; F.brand = kb || d.brand; F.src.brand = 'label'; }
+    if (d.model) { F.model = cleanModel(d.model); F.src.model = 'label'; }
+    ['size', 'type', 'variant', 'star', 'colour', 'mrp', 'mfg', 'country', 'other'].forEach(function (f) { if (d[f]) { F[f] = String(d[f]); F.src[f] = 'label'; } });
+    F.unsure = (d.unsure_fields || []).map(function (u) { return String(u).toLowerCase(); }).map(function (u) { return u === 'model_number' ? 'model' : u === 'serial_number' ? 'serial' : u; });
+    (r.img.codes || []).forEach(function (c) { if (isEan(c)) F.barcode = c; });
+    var known = applyModel();
+    var msg = known ? 'Label read. This model is known, details checked from memory.' : 'Label read. Check the blue boxes.';
+    if (d.serial) { var sr = addSerial(d.serial); if (sr.kind !== 'ok') msg += ' ' + sr.text; }
+    else msg += ' No serial on this label: scan or type it.';
+    F.info = known ? 'model' : (F.info || 'new');
+    toast(msg, 'ok', 4500);
+    render();
+  }).catch(function (e) { clearInterval(tick); busy(false); toast(e.message, 'bad', 6000); });
+});
+
+/* =========================================================
+   SCANNER (live camera, or photo as backup)
+   ========================================================= */
+var SC = { qr: null, opts: null, last: '', lastAt: 0, count: 0, log: [] };
+function openScanner(opts) {
+  SC.opts = opts; SC.last = ''; SC.count = 0; SC.log = [];
+  $('scanTitle').textContent = opts.title || 'Scan';
+  $('scanCount').classList.add('hidden');
+  $('scanList').innerHTML = '';
+  scanMsg(opts.hint || 'Point the camera at the barcode or QR code', '');
+  $('scanWrap').classList.remove('hidden');
+  $('reader').style.display = '';
+  history.pushState({ scan: 1 }, '');
+  if (!window.Html5Qrcode) { scanMsg('Live scanner did not load (internet?). Use "Take a photo" or type the code.', 'warn'); $('reader').style.display = 'none'; return; }
+  try {
+    var F2 = window.Html5QrcodeSupportedFormats;
+    var formats = F2 ? [F2.QR_CODE, F2.DATA_MATRIX, F2.CODE_128, F2.CODE_39, F2.CODE_93, F2.EAN_13, F2.EAN_8, F2.UPC_A, F2.UPC_E, F2.ITF, F2.CODABAR, F2.PDF_417, F2.AZTEC] : undefined;
+    SC.qr = new Html5Qrcode('reader', { formatsToSupport: formats, verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    SC.qr.start({ facingMode: 'environment' }, {
+      fps: 12, aspectRatio: 1.333,
+      qrbox: function (w, h) { return { width: Math.floor(w * 0.9), height: Math.floor(Math.min(h * 0.55, w * 0.6)) }; }
+    }, onScanned, function () {}).catch(function () {
+      scanMsg('The live camera is not available here. Tap "Take a photo of the barcode", or type the code.', 'warn');
+      $('reader').style.display = 'none'; SC.qr = null;
+    });
+  } catch (e) {
+    scanMsg('The live camera is not available here. Tap "Take a photo of the barcode", or type the code.', 'warn');
+    $('reader').style.display = 'none'; SC.qr = null;
+  }
+}
+function scanMsg(t, k) { var m = $('scanMsg'); m.textContent = t; m.className = k || ''; }
+function closeScanner() {
+  $('scanWrap').classList.add('hidden');
+  var q = SC.qr; SC.qr = null;
+  if (q) { try { q.stop().then(function () { q.clear(); }).catch(function () {}); } catch (e) {} }
+  var done = SC.opts && SC.opts.onClose; SC.opts = null;
+  if (done) done();
+}
+function beep(ok) {
+  try {
+    var ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = ok ? 1250 : 330; g.gain.value = 0.12; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + (ok ? 0.09 : 0.25));
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 60 : [80, 60, 80]); } catch (e) {}
+}
+function onScanned(text) {
+  if (!SC.opts) return;
+  var now = Date.now();
+  if (text === SC.last && now - SC.lastAt < 2500) return;   // same code still in view
+  SC.last = text; SC.lastAt = now;
+  handleScanned(text);
+}
+function handleScanned(text) {
+  var opts = SC.opts; if (!opts) return;
+  if (!opts.continuous) { beep(true); closeScanner(); opts.onCode(text); return; }
+  var r = opts.onCode(text) || { kind: 'ok', text: text };
+  beep(r.kind === 'ok');
+  scanMsg(r.text, r.kind);
+  if (r.kind === 'ok') SC.count++;
+  SC.log.unshift('<div>' + (r.kind === 'ok' ? '✓ ' : r.kind === 'bad' ? '✗ ' : '! ') + esc(r.text) + '</div>');
+  $('scanList').innerHTML = SC.log.slice(0, 30).join('');
+  if (opts.counter) { $('scanCount').textContent = opts.counter(); $('scanCount').classList.remove('hidden'); }
+}
+$('scanTypeForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var v = $('scanType').value.trim(); $('scanType').value = '';
+  if (v) handleScanned(v);
+});
+$('barcodeFile').addEventListener('change', function () {
+  var file = this.files && this.files[0]; this.value = '';
+  if (!file) return;
+  scanMsg('Reading the photo…', '');
+  decodeFile(file).then(function (codes) {
+    if (!codes.length) { scanMsg('No code found in that photo. Hold the phone closer so the barcode fills the photo, keep it sharp, or type the code.', 'bad'); beep(false); return; }
+    var ai = codes.some(function (c) { return c && c.ai; });
+    var items = codes.map(function (c) { return typeof c === 'string' ? { text: c } : c; }).filter(function (c) { return c.text; });
+    if (items.length === 1 && !ai) { handleScanned(items[0].text); return; }
+    var kindName = { serial: 'Serial number', model: 'Model number', ean: 'Product barcode (EAN)', other: 'Other code' };
+    choose(ai ? 'AI read these codes' : 'Which code?',
+      items.map(function (c) { return { v: c.text, label: c.text, sub: kindName[c.kind] || '' }; }),
+      ai ? 'Read from the printed numbers. <b>Check it matches the label</b>, then tap the right one.' : 'The photo has more than one code.')
+      .then(function (c) { if (c) handleScanned(c); else scanMsg('Nothing chosen. Try again or type the code.', 'warn'); });
+  });
+});
+/* Read barcodes from a photo. iPhones have no built-in barcode reader, so we try the
+   photo at several sizes and turned sideways, and finally ask Gemini to read the
+   numbers printed under the barcode. */
+function makeCanvas(im, max, rotate) {
+  var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  var w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
+  var c = document.createElement('canvas');
+  c.width = rotate ? h : w; c.height = rotate ? w : h;
+  var ctx = c.getContext('2d');
+  if (rotate) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+  ctx.drawImage(im, 0, 0, w, h);
+  return c;
+}
+function zxingCanvas(c) {
+  if (!window.Html5Qrcode) return Promise.resolve([]);
+  return new Promise(function (resolve) {
+    c.toBlob(function (blob) {
+      if (!blob) return resolve([]);
+      var f = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+      var r = new Html5Qrcode('reader-file', { verbose: false });
+      r.scanFile(f, false).then(function (t) { resolve([t]); }).catch(function () { resolve([]); })
+        .then(function () { try { r.clear(); } catch (e) {} });
+    }, 'image/jpeg', 0.92);
+  });
+}
+function decodeFile(file) {
+  return new Promise(function (resolve) {
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      var tries = [[2000, false], [1280, false], [900, false], [1280, true], [2600, false], [900, true]];
+      var i = 0;
+      var next = function () {
+        if (i >= tries.length) return askAi();
+        var t = tries[i++];
+        var c = makeCanvas(im, t[0], t[1]);
+        codesFromCanvas(c).then(function (codes) {
+          if (codes.length) return resolve(codes);
+          zxingCanvas(c).then(function (z) { if (z.length) resolve(z); else next(); });
+        });
+      };
+      var askAi = function () {
+        if (!S.settings || !S.settings.hasGeminiKey) return resolve([]);
+        scanMsg('Could not read the bars. Asking AI to read the printed numbers…', 'warn');
+        var c = makeCanvas(im, 1600, false);
+        call('readCodes', { base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }).then(function (d) {
+          resolve((d.codes || []).map(function (x) { return { text: x.text, kind: x.kind, ai: true }; }));
+        }).catch(function (e) { scanMsg(e.message, 'bad'); resolve([]); });
+      };
+      next();
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); resolve([]); };
+    im.src = url;
+  });
+}
+
+/* Find what a scanned code means anywhere in the app */
+function lookupCode(code) {
+  code = String(code || '').trim();
+  var up = cleanCode(code);
+  var parsed = parseLabelCode(code);
+  if (parsed.serial && S.bySerial[parsed.serial]) return { piece: S.bySerial[parsed.serial] };
+  if (S.bySerial[up]) return { piece: S.bySerial[up] };
+  if (S.byId[code.toUpperCase()]) return { piece: S.byId[code.toUpperCase()] };
+  if (S.byBarcode[code]) return { model: S.byBarcode[code] };
+  var mm = cleanModel(parsed.model || code);
+  var hit = S.models.filter(function (m) { return cleanModel(m.model) === mm; })[0];
+  if (hit) return { model: mkey(hit.brand, hit.model) };
+  return { unknown: parsed.serial || up };
+}
+
+/* =========================================================
+   MOVE STOCK
+   ========================================================= */
+var MV = { to: '', ids: [] };
+V.move = function () {
+  if (!MV.to) MV.to = S.settings.locations[0];
+  var items = MV.ids.map(function (id) { return S.byId[id]; }).filter(Boolean);
+  return '<div class="muted small">Move pieces to:</div><div class="chips" style="margin-top:6px">' + S.settings.locations.map(function (l) { return '<button class="chip ' + (MV.to === l ? 'on' : '') + '" data-act="mvTo" data-v="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
+    '<button class="btn block" style="margin-top:14px" data-act="mvScan">' + IC.scan + 'Scan pieces to move</button>' +
+    '<form class="search" id="mvForm" style="margin-top:10px"><input id="mvIn" placeholder="Or type serial / stock ID" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">Add</button></form>' +
+    '<h3>To move (' + items.length + ')</h3>' +
+    (items.map(function (p) { return '<div class="row"><div class="grow"><b class="mono">' + esc(p.serial) + '</b><div class="muted small">' + esc(p.brand + ' ' + p.model) + ' · now in ' + esc(p.location) + '</div></div><button class="btn line" style="min-height:36px;padding:4px 10px" data-act="mvRm" data-v="' + esc(p.id) + '">×</button></div>'; }).join('') || '<div class="empty">Scan the pieces you are moving.</div>') +
+    (items.length ? '<button class="btn okb block" style="margin-top:12px" data-act="mvGo">Move ' + items.length + ' to ' + esc(MV.to) + '</button>' : '');
+};
+AFTER.move = function () {
+  $('mvForm').onsubmit = function (e) { e.preventDefault(); var v = $('mvIn').value.trim(); if (!v) return; var r = mvAdd(v); toast(r.text, r.kind === 'ok' ? 'ok' : 'bad'); render(); };
+};
+function mvAdd(code) {
+  var r = lookupCode(code);
+  if (!r.piece) return { kind: 'bad', text: 'Not found: ' + code };
+  var p = r.piece;
+  if (p.status !== 'In Stock' && p.status !== 'Damaged') return { kind: 'bad', text: p.serial + ' is ' + p.status };
+  if (p.location === MV.to) return { kind: 'warn', text: p.serial + ' is already in ' + MV.to };
+  if (MV.ids.indexOf(p.id) !== -1) return { kind: 'warn', text: p.serial + ' already in the list' };
+  MV.ids.push(p.id);
+  return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model };
+}
+
+/* =========================================================
+   STOCK CHECK
+   ========================================================= */
+var CK = JSON.parse(localStorage.getItem('ss_check') || 'null');
+function saveCk() { localStorage.setItem('ss_check', JSON.stringify(CK)); }
+function ckExpected() {
+  return S.pieces.filter(function (p) { return p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location); });
+}
+V.check = function (p) {
+  if (p.result) {
+    var r = p.result;
+    return '<div class="msg ' + (r.missing.length ? 'warn' : 'ok') + '"><b>Stock check saved.</b> Expected ' + r.expected + ', found ' + r.found + ', missing ' + r.missing.length + ', extra ' + r.extra.length + '.</div>' +
+      (r.missing.length ? '<h3>Missing (' + r.missing.length + '): find these or report them</h3>' + r.missing.map(function (m) { return S.byId[m.id] ? pieceRow(S.byId[m.id]) : ''; }).join('') : '') +
+      (r.extra.length ? '<h3>Extra codes scanned</h3><div class="card small mono">' + r.extra.map(esc).join('<br>') + '</div>' : '') +
+      '<button class="btn block" style="margin-top:16px" data-act="tab" data-v="home">Done</button>';
+  }
+  if (!CK) {
+    var counts = {};
+    S.pieces.forEach(function (x) { if (x.status === 'In Stock') counts[x.location] = (counts[x.location] || 0) + 1; });
+    var total = Object.keys(counts).reduce(function (s, k) { return s + counts[k]; }, 0);
+    return '<div class="msg info">Scan every piece that is really there. The app then shows what is missing. You can stop and continue later on this phone.</div>' +
+      '<h3>Which place are you checking?</h3>' +
+      S.settings.locations.map(function (l) { return '<button class="row" style="width:100%" data-act="ckStart" data-v="' + esc(l) + '"><div class="grow"><b>' + esc(l) + '</b></div><div class="count">' + (counts[l] || 0) + '</div></button>'; }).join('') +
+      '<button class="row" style="width:100%" data-act="ckStart" data-v="All"><div class="grow"><b>Everything (all places)</b></div><div class="count">' + total + '</div></button>';
+  }
+  var exp = ckExpected();
+  var found = exp.filter(function (x) { return CK.found[x.id]; });
+  var missing = exp.filter(function (x) { return !CK.found[x.id]; });
+  var pct = exp.length ? Math.round(found.length / exp.length * 100) : 100;
+  var t = CK.tab || 'missing';
+  var list = t === 'missing' ? missing.map(pieceRow).join('') || '<div class="empty">Nothing missing. All found!</div>'
+    : t === 'found' ? found.map(pieceRow).join('') || '<div class="empty">Nothing scanned yet.</div>'
+    : (CK.extra.map(function (e) {
+      var pc = S.bySerial[e.code];
+      var btn = pc && (pc.status === 'In Stock' || pc.status === 'Damaged') && CK.location !== 'All' && pc.location !== CK.location && can('move')
+        ? '<button class="btn ghost" style="min-height:36px;padding:4px 10px" data-act="ckMoveHere" data-v="' + esc(pc.id) + '">Move here</button>' : '';
+      return '<div class="row"><div class="grow"><b class="mono">' + esc(e.code) + '</b><div class="muted small">' + esc(e.why) + '</div></div>' + btn + '</div>';
+    }).join('') || '<div class="empty">No extra pieces.</div>');
+  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>' + esc(CK.location === 'All' ? 'All places' : CK.location) + '</b><span class="muted small">started ' + fmtDT(new Date(CK.started)) + '</span></div>' +
+    '<div style="font-size:26px;font-weight:750;margin:6px 0">' + found.length + ' / ' + exp.length + ' <span class="small muted" style="font-weight:600">found</span></div><div class="bar"><div style="width:' + pct + '%"></div></div></div>' +
+    '<button class="btn block" style="margin-top:12px" data-act="ckScan">' + IC.scan + 'Scan pieces</button>' +
+    '<form class="search" id="ckForm" style="margin-top:10px"><input id="ckIn" placeholder="Or type serial / stock ID" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">OK</button></form>' +
+    '<div class="seg" style="margin-top:14px">' + [['missing', 'Not found ' + missing.length], ['found', 'Found ' + found.length], ['extra', 'Extra ' + CK.extra.length]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="ckTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    '<div style="margin-top:12px">' + list + '</div>' +
+    '<div class="grid2" style="margin-top:16px"><button class="btn line" data-act="ckCancel">Cancel check</button><button class="btn okb" data-act="ckFinish">Finish & save</button></div>';
+};
+AFTER.check = function () {
+  var f = $('ckForm'); if (!f) return;
+  f.onsubmit = function (e) { e.preventDefault(); var v = $('ckIn').value.trim(); if (!v) return; var r = ckCode(v); toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : ''); render(); };
+};
+function ckCode(code) {
+  var r = lookupCode(code);
+  if (r.piece) {
+    var p = r.piece;
+    if (CK.found[p.id]) return { kind: 'warn', text: p.serial + ' already counted' };
+    var inScope = p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location);
+    if (inScope) { CK.found[p.id] = 1; saveCk(); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
+    var why = p.status !== 'In Stock' ? 'Recorded as ' + p.status + (p.status === 'Sold' ? ' on ' + fmtD(p.soldDate) : '') : 'Recorded in ' + p.location;
+    if (!CK.extra.some(function (e) { return e.code === p.serial; })) CK.extra.push({ code: p.serial, why: why + ' (' + p.brand + ' ' + p.model + ')' });
+    CK.found[p.id] = 1; saveCk();
+    return { kind: 'warn', text: p.serial + ': ' + why };
+  }
+  var c = r.unknown || cleanCode(code);
+  if (isEan(c)) return { kind: 'warn', text: 'That is the product barcode, scan the SERIAL' };
+  if (!CK.extra.some(function (e) { return e.code === c; })) { CK.extra.push({ code: c, why: 'Not in the system (never added?)' }); saveCk(); }
+  return { kind: 'bad', text: c + ': not in the system' };
+}
+
+/* =========================================================
+   LISTS (alerts)
+   ========================================================= */
+var LISTS = {
+  one: ['Only 1 piece left', 'Models with just one piece in stock. Re-order soon if they sell.'],
+  out: ['Out of stock', 'Models you had before but have none now. Tap "Not needed" if you will not re-order a model.'],
+  low: ['Below minimum stock', 'Models below the minimum you set (Model > Edit MRP / min stock).'],
+  dead: ['Dead stock', 'Pieces in stock for more than ' + '{dd}' + ' days. Push these first.'],
+  stale: ['Not updated', 'Pieces nobody has scanned, moved or changed for {sd}+ days. Do a stock check to confirm they are really there.'],
+  damaged: ['Damaged', 'Pieces marked damaged. Repair, return to company or sell as-is.']
+};
+V.list = function (p) {
+  var kind = p.kind || 'one';
+  var a = alerts();
+  var L = LISTS[kind];
+  var tabs = '<div class="chips tabsTop">' + Object.keys(LISTS).map(function (k) { return '<button class="chip ' + (k === kind ? 'on' : '') + '" data-act="listKind" data-v="' + k + '">' + LISTS[k][0] + ' (' + a[k].length + ')</button>'; }).join('') + '</div>';
+  var head = tabs + '<div class="muted small" style="margin-bottom:10px">' + esc(L[1].replace('{dd}', S.settings.deadDays).replace('{sd}', S.settings.staleDays)) + '</div>';
+  var items = a[kind];
+  if (!items.length) return head + '<div class="empty">Nothing here. Good.</div>';
+  if (kind === 'dead' || kind === 'stale' || kind === 'damaged') {
+    return head + items.map(function (x) {
+      var extra = kind === 'dead' ? ageText(x.added) + ' in stock' : kind === 'stale' ? 'last touched ' + (lastTouch(x) ? ageText(lastTouch(x)) + ' ago' : 'never') : (x.note.split(' || ').pop() || '');
+      return '<div class="row" data-go="piece" data-p="' + attr({ id: x.id }) + '"><div class="grow"><b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.location) + '</div><div class="tiny" style="color:var(--warn)">' + esc(extra) + '</div></div>' + (x.mrp ? '<div class="small muted">' + money(x.mrp) + '</div>' : '') + '</div>';
+    }).join('');
+  }
+  return head + items.map(function (g) {
+    var last = g.sold.slice().sort(function (a, b) { return b.soldDate - a.soldDate; })[0];
+    var sub = kind === 'low' ? 'Have ' + g.stock.length + ', minimum ' + g.m.minQty : kind === 'out' ? (last ? 'Last sold ' + fmtD(last.soldDate) : 'None sold yet') : (g.stock[0] ? 'In ' + g.stock[0].location + ', ' + ageText(g.stock[0].added) + ' in stock' : '');
+    var nb = kind === 'out' && can('library') ? '<button class="btn line" style="min-height:36px;padding:4px 10px;font-size:13px" data-act="notNeeded" data-v="' + esc(g.key) + '">Not needed</button>' : '<div class="count">' + g.stock.length + '</div>';
+    return '<div class="row" data-go="model" data-p="' + attr({ key: g.key }) + '"><div class="grow"><b>' + esc(g.brand + ' ' + g.model) + '</b><div class="muted small">' + esc(catShort(g.category)) + (g.size ? ' · ' + esc(g.size) : '') + ' · ' + esc(sub) + '</div></div>' + nb + '</div>';
+  }).join('');
+};
+
+/* =========================================================
+   REPORTS
+   ========================================================= */
+var RP = { tab: 'day', date: '', period: 'month', mdays: 30 };
+function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function periodRange(k) {
+  var now = new Date(), s, e = new Date(now.getTime() + 864e5);
+  if (k === 'today') s = dayStart(now);
+  else if (k === '7') s = dayStart(new Date(Date.now() - 6 * 864e5));
+  else if (k === '30') s = dayStart(new Date(Date.now() - 29 * 864e5));
+  else if (k === 'month') s = new Date(now.getFullYear(), now.getMonth(), 1);
+  else if (k === 'lastmonth') { s = new Date(now.getFullYear(), now.getMonth() - 1, 1); e = new Date(now.getFullYear(), now.getMonth(), 1); }
+  else if (k === 'year') s = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1); // financial year from 1 April
+  return [s, e];
+}
+var PERIODS = [['today', 'Today'], ['7', 'Last 7 days'], ['month', 'This month'], ['lastmonth', 'Last month'], ['30', 'Last 30 days'], ['year', 'This financial year']];
+V.reports = function () {
+  if (!can('reports')) return '<div class="empty">Reports are for the owner and managers.</div>';
+  if (!RP.date) RP.date = isoDay(new Date());
+  var t = RP.tab;
+  var html = '<div class="seg" style="margin-bottom:14px">' + [['day', 'Daily'], ['sm', 'Salesmen'], ['models', 'Fast / slow']].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="rpTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  var sumP = function (arr) { return arr.reduce(function (s, p) { return s + (Number(p.price) || 0); }, 0); };
+  if (t === 'day') {
+    var d0 = new Date(RP.date + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5);
+    var sold = S.pieces.filter(function (p) { return p.status === 'Sold' && p.soldDate >= d0 && p.soldDate < d1; });
+    var added = S.pieces.filter(function (p) { return p.added >= d0 && p.added < d1; });
+    var by = function (arr, k) { var o = {}; arr.forEach(function (p) { var v = p[k] || '-'; o[v] = o[v] || { n: 0, v: 0 }; o[v].n++; o[v].v += Number(p.price) || 0; }); return o; };
+    var tbl = function (title, o, money2) { var ks = Object.keys(o); if (!ks.length) return ''; return '<h3>' + title + '</h3><table class="t"><tr><th></th><th class="r">Pieces</th>' + (money2 ? '<th class="r">Value</th>' : '') + '</tr>' + ks.map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="r">' + o[k].n + '</td>' + (money2 ? '<td class="r">' + money(o[k].v) + '</td>' : '') + '</tr>'; }).join('') + '</table>'; };
+    html += '<input type="date" class="in" id="rpDate" value="' + RP.date + '" max="' + isoDay(new Date()) + '">' +
+      '<div class="grid2" style="margin-top:12px"><div class="stat"><div class="n">' + sold.length + '</div><div class="l">Sold · ' + money(sumP(sold)) + '</div></div><div class="stat"><div class="n">' + added.length + '</div><div class="l">Added</div></div></div>' +
+      tbl('Sold by product type', by(sold, 'category'), true) + tbl('Payment', by(sold, 'payment'), true) + tbl('By salesman', by(sold, 'salesman'), true) + tbl('Added by product type', by(added, 'category'), false) +
+      (sold.length ? '<h3>Sales</h3>' + sold.sort(function (a, b) { return a.soldDate - b.soldDate; }).map(function (p) { return '<div class="row" data-go="piece" data-p="' + attr({ id: p.id }) + '"><div class="grow"><b>' + esc(p.brand + ' ' + p.model) + '</b><div class="muted small">' + esc(p.customer) + ' · ' + esc(p.salesman) + ' · ' + esc(p.payment) + '</div></div><b>' + money(p.price) + '</b></div>'; }).join('') : '');
+  } else if (t === 'sm') {
+    var r = periodRange(RP.period);
+    var sold2 = S.pieces.filter(function (p) { return p.status === 'Sold' && p.soldDate >= r[0] && p.soldDate < r[1]; });
+    var o = {};
+    sold2.forEach(function (p) { var k = p.salesman || '-'; o[k] = o[k] || { n: 0, v: 0, c: {} }; o[k].n++; o[k].v += Number(p.price) || 0; o[k].c[p.category] = (o[k].c[p.category] || 0) + 1; });
+    var ks = Object.keys(o).sort(function (a, b) { return o[b].v - o[a].v; });
+    html += '<select class="in" id="rpPeriod">' + PERIODS.map(function (x) { return '<option value="' + x[0] + '" ' + (RP.period === x[0] ? 'selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<div class="muted small" style="margin:10px 2px">' + sold2.length + ' pieces sold · ' + money(sumP(sold2)) + '</div>' +
+      (ks.length ? '<table class="t"><tr><th>Salesman</th><th class="r">TV</th><th class="r">Fridge</th><th class="r">WM</th><th class="r">Total</th><th class="r">Value</th></tr>' +
+        ks.map(function (k) { var x = o[k]; return '<tr><td><b>' + esc(k) + '</b></td><td class="r">' + (x.c.TV || 0) + '</td><td class="r">' + (x.c.Fridge || 0) + '</td><td class="r">' + (x.c['Washing Machine'] || 0) + '</td><td class="r"><b>' + x.n + '</b></td><td class="r">' + money(x.v) + '</td></tr>'; }).join('') + '</table>'
+        : '<div class="empty">No sales in this period.</div>');
+  } else {
+    var since = Date.now() - RP.mdays * 864e5;
+    var rows = Object.keys(S.groups).map(function (k) {
+      var g = S.groups[k];
+      var s = g.sold.filter(function (p) { return p.soldDate && p.soldDate.getTime() >= since; });
+      var daysToSell = s.filter(function (p) { return p.added; }).map(function (p) { return (p.soldDate - p.added) / 864e5; });
+      var avg = daysToSell.length ? Math.round(daysToSell.reduce(function (a, b) { return a + b; }, 0) / daysToSell.length) : null;
+      var oldest = g.stock.reduce(function (m, p) { return Math.max(m, age(p.added)); }, 0);
+      return { g: g, sold: s.length, avg: avg, stock: g.stock.length, oldest: oldest };
+    });
+    var fast = rows.filter(function (r) { return r.sold > 0; }).sort(function (a, b) { return b.sold - a.sold || (a.avg || 0) - (b.avg || 0); }).slice(0, 25);
+    var slow = rows.filter(function (r) { return r.sold === 0 && r.stock > 0; }).sort(function (a, b) { return b.oldest - a.oldest; });
+    var line = function (r, right) { return '<div class="row" data-go="model" data-p="' + attr({ key: r.g.key }) + '"><div class="grow"><b>' + esc(r.g.brand + ' ' + r.g.model) + '</b><div class="muted small">' + esc(catShort(r.g.category)) + (r.g.size ? ' · ' + esc(r.g.size) : '') + '</div><div class="small">' + right + '</div></div></div>'; };
+    html += '<div class="seg">' + [30, 60, 90, 180].map(function (d) { return '<button class="' + (RP.mdays === d ? 'on' : '') + '" data-act="rpDays" data-v="' + d + '">' + d + ' days</button>'; }).join('') + '</div>' +
+      '<h3>Fast moving (most sold in ' + RP.mdays + ' days)</h3>' +
+      (fast.map(function (r) { return line(r, '<b style="color:var(--ok)">' + r.sold + ' sold</b>' + (r.avg !== null ? ' · sells in ' + (r.avg < 1 ? 'under a day' : '~' + r.avg + ' days') : '') + ' · ' + r.stock + ' in stock' + (r.stock <= 1 ? ' <b style="color:var(--bad)">re-order</b>' : '')); }).join('') || '<div class="empty">No sales in this period.</div>') +
+      '<h3>Slow moving (in stock, none sold in ' + RP.mdays + ' days)</h3>' +
+      (slow.map(function (r) { return line(r, r.stock + ' in stock · oldest ' + r.oldest + ' days'); }).join('') || '<div class="empty">Every model in stock sold at least once.</div>');
+  }
+  return html;
+};
+AFTER.reports = function () {
+  var d = $('rpDate'); if (d) d.onchange = function () { RP.date = d.value || isoDay(new Date()); render(); };
+  var p = $('rpPeriod'); if (p) p.onchange = function () { RP.period = p.value; render(); };
+};
+
+/* =========================================================
+   MORE, STAFF, SETTINGS, LOG, PASSWORD
+   ========================================================= */
+V.more = function () {
+  var r = function (go, label, sub, act) { return '<button class="row" style="width:100%;text-align:left" ' + (act ? 'data-act="' + act + '"' : 'data-go="' + go + '"') + '><div class="grow"><b>' + label + '</b>' + (sub ? '<div class="muted small">' + sub + '</div>' : '') + '</div></button>'; };
+  var h = '<div class="card" style="margin-bottom:14px"><b>' + esc(S.me.name) + '</b><div class="muted small">' + esc(S.me.role) + ' · ' + esc(S.me.mobile) + '</div></div>';
+  if (can('add')) h += r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
+  if (can('move')) h += r('move', 'Move stock', 'Showroom ↔ godown');
+  if (can('check')) h += r('check', 'Stock check', 'Scan everything, find what is missing');
+  h += r('list', 'Alerts', 'Only 1 left, out of stock, dead stock…');
+  if (can('log')) h += r('log', 'Activity log', 'Who did what, and when');
+  if (can('users')) h += r('staff', 'Staff logins', 'Add staff, roles, passwords');
+  if (can('settings')) h += r('settings', 'Settings', 'Locations, dead stock days, payment types');
+  h += r('password', 'Change my password', '');
+  h += r('', 'Log out', '', 'logout');
+  h += '<div class="muted small" style="margin-top:18px">Tip: in Chrome tap ⋮ then "Add to Home screen" to open this like an app.</div>';
+  return h;
+};
+
+var STAFF = null;
+V.staff = function () {
+  if (!STAFF) return '<div class="empty">Loading…</div>';
+  return '<button class="btn block" data-go="staffEdit" data-p="' + attr({ mobile: '' }) + '">' + IC.plus + 'Add staff login</button><h3>' + STAFF.length + ' logins</h3>' +
+    STAFF.map(function (u) { return '<div class="row" data-go="staffEdit" data-p="' + attr({ mobile: u.mobile }) + '"><div class="grow"><b>' + esc(u.name) + '</b><div class="muted small">' + esc(u.mobile) + ' · last login ' + (u.lastLogin ? fmtDT(new Date(u.lastLogin)) : 'never') + '</div></div>' +
+      (u.active ? '<span class="badge b-cat">' + esc(u.role) + '</span>' : '<span class="badge b-dmg">Off</span>') + '</div>'; }).join('') +
+    '<div class="card small" style="margin-top:14px"><b>What each role can do</b><br>Owner: everything.<br>Manager: everything except staff, settings, delete and undo sale.<br>Salesman: see stock and sell.<br>Godown: see stock, add, move, stock check, mark damaged.</div>';
+};
+AFTER.staff = function () {
+  if (STAFF) return;
+  call('listUsers').then(function (u) { STAFF = u; if (cur().name === 'staff') render(); }).catch(function (e) { toast(e.message, 'bad'); });
+};
+V.staffEdit = function (p) {
+  var u = (STAFF || []).filter(function (x) { return x.mobile === p.mobile; })[0] || { mobile: '', name: '', role: 'Salesman', active: true };
+  var isNew = !u.mobile;
+  return '<h2>' + (isNew ? 'New staff login' : esc(u.name)) + '</h2>' +
+    '<label class="f"><span>Name</span><input class="in" id="su_name" value="' + esc(u.name) + '" autocapitalize="words"></label>' +
+    '<label class="f"><span>Mobile number (login ID)</span><input class="in" id="su_mobile" type="tel" inputmode="numeric" maxlength="10" value="' + esc(u.mobile) + '" ' + (isNew ? '' : 'disabled') + '></label>' +
+    '<label class="f"><span>Role</span><select class="in" id="su_role">' + ['Owner', 'Manager', 'Salesman', 'Godown'].map(function (r) { return '<option ' + (u.role === r ? 'selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f"><span>' + (isNew ? 'Password (at least 6 characters)' : 'New password (leave empty to keep the old one)') + '</span><input class="in" id="su_pass" type="text" autocomplete="new-password"></label>' +
+    (isNew ? '' : '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="su_active" ' + (u.active ? 'checked' : '') + ' style="width:22px;height:22px"><span style="margin:0">Login is ON (untick to block this person)</span></label>') +
+    '<div class="muted small" style="margin-top:8px">Tell the person their mobile number and password. They can change the password later from More.</div>' +
+    '<button class="btn block" style="margin-top:16px" data-act="saveStaff" data-v="' + (isNew ? 'new' : 'old') + '">Save</button>';
+};
+function saveStaff(mode) {
+  var a = { name: $('su_name').value, mobile: $('su_mobile').value, role: $('su_role').value, password: $('su_pass').value, active: mode === 'new' ? true : $('su_active').checked };
+  run(call('saveUser', a), 'Saving…', 'Saved ✓').then(function (list) {
+    STAFF = list;
+    S.staff = list.filter(function (u) { return u.active; }).map(function (u) { return { name: u.name, role: u.role }; });
+    back();
+  });
+}
+
+V.settings = function () {
+  var s = S.settings;
+  return '<label class="f"><span>Shop name</span><input class="in" id="se_shop" value="' + esc(s.shopName) + '"></label>' +
+    '<label class="f"><span>Locations (comma separated, first = default)</span><input class="in" id="se_loc" value="' + esc(s.locations.join(', ')) + '"></label>' +
+    '<div class="grid2"><label class="f"><span>Dead stock after (days)</span><input class="in" id="se_dead" type="number" inputmode="numeric" value="' + s.deadDays + '"></label>' +
+    '<label class="f"><span>Not updated after (days)</span><input class="in" id="se_stale" type="number" inputmode="numeric" value="' + s.staleDays + '"></label></div>' +
+    '<label class="f"><span>Payment types (comma separated)</span><input class="in" id="se_pay" value="' + esc(s.paymentTypes.join(', ')) + '"></label>' +
+    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="se_photo" ' + (s.savePhotos ? 'checked' : '') + ' style="width:22px;height:22px"><span style="margin:0">Keep label photos in Google Drive</span></label>' +
+    '<div class="msg ' + (s.hasGeminiKey ? 'ok' : 'warn') + '">Label photo reading (Gemini): ' + (s.hasGeminiKey ? 'ON' : 'OFF: add GEMINI_API_KEY in Apps Script > Project Settings > Script properties') + '</div>' +
+    '<button class="btn block" style="margin-top:8px" data-act="saveSettings">Save settings</button>';
+};
+function saveSettings() {
+  var sp = function (v) { return v.split(',').map(function (x) { return x.trim(); }).filter(String); };
+  var a = { shopName: $('se_shop').value, locations: sp($('se_loc').value), deadDays: Number($('se_dead').value), staleDays: Number($('se_stale').value), paymentTypes: sp($('se_pay').value), savePhotos: $('se_photo').checked };
+  run(call('saveSettings', { settings: a }), 'Saving…', 'Settings saved ✓').then(function (s) { S.settings = s; back(); });
+}
+
+var LOGDATA = null, LOGQ = '';
+V.log = function () {
+  if (!LOGDATA) return '<div class="empty">Loading…</div>';
+  return '<div class="search">' + IC.search + '<input id="lgQ" placeholder="Filter by name, action, serial" value="' + esc(LOGQ) + '"></div><div id="lgList" style="margin-top:10px"></div>';
+};
+AFTER.log = function () {
+  if (!LOGDATA) { call('getLog', { limit: 400 }).then(function (r) { LOGDATA = r; if (cur().name === 'log') render(); }).catch(function (e) { toast(e.message, 'bad'); }); return; }
+  var q = $('lgQ');
+  var draw = function () {
+    var t = LOGQ.toLowerCase();
+    $('lgList').innerHTML = LOGDATA.filter(function (r) { return !t || r.join(' ').toLowerCase().indexOf(t) !== -1; }).slice(0, 300).map(logRow).join('') || '<div class="empty">Nothing.</div>';
+  };
+  q.oninput = function () { LOGQ = q.value; draw(); };
+  draw();
+};
+function logRow(r) {
+  return '<div class="card" style="padding:10px 12px;margin-bottom:8px' + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(r[3]) + '</b><span class="muted tiny">' + fmtDT(new Date(r[0])) + '</span></div>' +
+    '<div class="small">' + esc(r[2]) + (r[4] ? ' · <span class="mono">' + esc(r[4]) + '</span>' : '') + (r[5] ? ' · <span class="mono">' + esc(r[5]) + '</span>' : '') + '</div>' +
+    (r[6] ? '<div class="muted small" style="word-break:break-word">' + esc(String(r[6]).slice(0, 300)) + '</div>' : '') + '</div>';
+}
+
+V.password = function () {
+  return '<label class="f"><span>Current password</span><input class="in" id="pw_old" type="password" autocomplete="current-password"></label>' +
+    '<label class="f"><span>New password (at least 6 characters)</span><input class="in" id="pw_new" type="password" autocomplete="new-password"></label>' +
+    '<label class="f"><span>New password again</span><input class="in" id="pw_new2" type="password" autocomplete="new-password"></label>' +
+    '<div class="muted small" style="margin-top:8px">Other phones logged in with your number will be logged out.</div>' +
+    '<button class="btn block" style="margin-top:16px" data-act="savePassword">Change password</button>';
+};
+
+/* =========================================================
+   CLICK HANDLING
+   ========================================================= */
+var ACT = {
+  back: back,
+  tab: function (el) { tab(el.dataset.v); },
+  refresh: function () { STAFF = null; LOGDATA = null; loadData().then(function () { toast('Updated', 'ok'); }); },
+  dlgCancel: function () { closeDlg(null); },
+  dlgOk: dlgOk,
+  dlgPick: function (el) { closeDlg(el.dataset.v); },
+  openStock: function (el) { ST.status = 'In Stock'; ST.loc = 'All'; tab('stock', { cat: el.dataset.v }); },
+  openSearch: function () { ST.cat = 'All'; ST.status = 'All'; tab('stock', { focus: 1, reset: 1 }); },
+  stCat: function (el) { ST.cat = el.dataset.v; render(); },
+  todayReport: function () { if (can('reports')) { RP.tab = 'day'; RP.date = isoDay(new Date()); tab('reports'); } },
+  listKind: function (el) { go('list', { kind: el.dataset.v }, true); },
+  newAdd: function () { go('add', { fresh: true }); },
+  addOfModel: function (el) {
+    var m = S.modelMap[el.dataset.v] || S.groups[el.dataset.v];
+    newForm({ category: m.category, brand: m.brand, model: m.model });
+    applyModel();
+    go('add', {});
+  },
+  clearAdd: function () { newForm({ category: F.category, location: F.location }); render(); },
+  addCat: function (el) { if (F.category !== el.dataset.v) { newForm({ category: el.dataset.v, location: F.location }); render(); } },
+  addBrand: function (el) { applyBrand(el.dataset.v); render(); },
+  addLoc: function (el) { F.location = el.dataset.v; render(); },
+  rmSerial: function (el) { F.serials.splice(Number(el.dataset.v), 1); render(); },
+  addPhoto: function () { $('labelFile').click(); },
+  addScan: function () {
+    openScanner({ title: 'Scan label code', hint: 'Scan the serial barcode, the QR code, or the product barcode', continuous: false,
+      onCode: function (code) { var r = addCode(code, 'smart'); toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '', 4000); render(); } });
+  },
+  addScanSerials: function () {
+    openScanner({ title: 'Scan serials', hint: 'Scan the SERIAL barcode of each piece, one after another', continuous: true,
+      counter: function () { return F.serials.length + ' serial' + (F.serials.length === 1 ? '' : 's'); },
+      onCode: function (code) { return addCode(code, 'serial'); },
+      onClose: function () { if (cur().name === 'add') render(); } });
+  },
+  saveAdd: saveAdd,
+  globalScan: function () {
+    openScanner({ title: 'Scan', hint: 'Scan a serial, QR code or product barcode', continuous: false, onCode: function (code) {
+      var r = lookupCode(code);
+      if (r.piece) return go('piece', { id: r.piece.id });
+      if (r.model) return go('model', { key: r.model });
+      var opts = [];
+      if (can('add')) opts.push({ v: 'add', label: 'Add as new stock', sub: 'Use ' + r.unknown + ' as the serial' });
+      opts.push({ v: 'search', label: 'Search for it', sub: '' });
+      choose('Not found', opts, '<span class="mono">' + esc(r.unknown) + '</span> is not in the system.').then(function (c) {
+        if (c === 'add') { newForm(); go('add', {}); var res = addCode(code, 'smart'); toast(res.text); render(); }
+        else if (c === 'search') { ST.q = r.unknown; ST.status = 'All'; ST.cat = 'All'; tab('stock'); }
+      });
+    } });
+  },
+  sellScan: function () {
+    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the SERIAL barcode', continuous: false, onCode: function (code) {
+      var r = lookupCode(code);
+      if (!r.piece) return toast('Not found: ' + (r.unknown || code) + '. Is it added to stock?', 'bad', 5000);
+      if (r.piece.status !== 'In Stock') { toast(r.piece.serial + ' is ' + r.piece.status, 'bad'); return go('piece', { id: r.piece.id }); }
+      go('sell', { id: r.piece.id });
+    } });
+  },
+  slPay: function (el) { slPay = el.dataset.v; document.querySelectorAll('#sl_pay .chip').forEach(function (c) { c.classList.toggle('on', c === el); }); },
+  confirmSell: function (el) { confirmSell(el.dataset.v); },
+  saveEdit: function (el) { saveEdit(el.dataset.v); },
+  pieceAct: function (el) { pieceAction(el.dataset.v); },
+  movePiece: function (el) {
+    var x = S.byId[el.dataset.v];
+    choose('Move to…', S.settings.locations.filter(function (l) { return l !== x.location; }).map(function (l) { return { v: l, label: l }; }), 'Now in <b>' + esc(x.location) + '</b>').then(function (to) {
+      if (!to) return;
+      run(call('movePieces', { ids: [x.id], location: to }), 'Moving…', 'Moved to ' + to).then(function (d) { upsertPieces(d.pieces); render(); });
+    });
+  },
+  history: function (el) {
+    run(call('getLog', { q: el.dataset.v, limit: 100 }), 'Loading history…').then(function (rows) {
+      dlg('<h3>History</h3>' + (rows.map(logRow).join('') || '<div class="empty">No history.</div>') + '<button class="btn line block" data-act="dlgCancel">Close</button>');
+    });
+  },
+  saveModel: function (el) {
+    var key = el.dataset.v, m = S.modelMap[key], fields = {};
+    document.querySelectorAll('[id^="me_"]').forEach(function (i) {
+      var k = i.id.slice(3);
+      if (k === 'disc' || k === 'apply') return;
+      fields[k] = i.value.trim();
+    });
+    fields.discontinued = $('me_disc').checked;
+    run(call('saveModel', { brand: m.brand, model: m.model, fields: fields, applyToStock: $('me_apply').checked }), 'Saving…', 'Saved ✓').then(function (d) {
+      upsertModel(d.model); if (d.pieces && d.pieces.length) upsertPieces(d.pieces); back();
+    });
+  },
+  notNeeded: function (el, e) {
+    e.stopPropagation();
+    var m = S.modelMap[el.dataset.v];
+    run(call('saveModel', { brand: m.brand, model: m.model, fields: { discontinued: true } }), 'Saving…', 'Hidden from out of stock').then(function (d) { upsertModel(d.model); render(); });
+  },
+  mvTo: function (el) { MV.to = el.dataset.v; render(); },
+  mvRm: function (el) { MV.ids = MV.ids.filter(function (i) { return i !== el.dataset.v; }); render(); },
+  mvScan: function () {
+    openScanner({ title: 'Scan pieces to move to ' + MV.to, continuous: true, counter: function () { return MV.ids.length + ' to move'; },
+      onCode: mvAdd, onClose: function () { if (cur().name === 'move') render(); } });
+  },
+  mvGo: function () {
+    var ids = MV.ids.slice();
+    run(call('movePieces', { ids: ids, location: MV.to }), 'Moving ' + ids.length + '…').then(function (d) {
+      upsertPieces(d.pieces); MV.ids = [];
+      toast('Moved ' + d.pieces.length + ' to ' + MV.to + (d.problems.length ? '. Problems: ' + d.problems.join(', ') : ''), d.problems.length ? 'bad' : 'ok', 5000);
+      render();
+    });
+  },
+  ckStart: function (el) { CK = { location: el.dataset.v, started: Date.now(), found: {}, extra: [], tab: 'missing' }; saveCk(); render(); },
+  ckTab: function (el) { CK.tab = el.dataset.v; saveCk(); render(); },
+  ckScan: function () {
+    openScanner({ title: 'Stock check: ' + (CK.location === 'All' ? 'all places' : CK.location), hint: 'Scan the SERIAL of every piece you see', continuous: true,
+      counter: function () { var e = ckExpected(); return e.filter(function (x) { return CK.found[x.id]; }).length + ' / ' + e.length; },
+      onCode: ckCode, onClose: function () { if (cur().name === 'check') render(); } });
+  },
+  ckMoveHere: function (el) {
+    var id = el.dataset.v;
+    run(call('movePieces', { ids: [id], location: CK.location }), 'Moving…', 'Moved to ' + CK.location).then(function (d) {
+      upsertPieces(d.pieces);
+      var p = S.byId[id];
+      CK.extra = CK.extra.filter(function (e) { return e.code !== p.serial; }); CK.found[id] = 1; saveCk(); render();
+    });
+  },
+  ckCancel: function () {
+    ask({ title: 'Cancel this stock check?', text: 'What you scanned so far will be thrown away.', ok: 'Yes, cancel', danger: true }).then(function (ok) {
+      if (ok) { CK = null; localStorage.removeItem('ss_check'); render(); }
+    });
+  },
+  ckFinish: function () {
+    var exp = ckExpected();
+    var miss = exp.filter(function (x) { return !CK.found[x.id]; }).length;
+    ask({ title: 'Finish stock check?', text: miss ? '<b>' + miss + ' pieces were not found.</b> They will be listed as missing. Finish only if you scanned everything.' : 'All pieces found.', ok: 'Finish & save' }).then(function (ok) {
+      if (!ok) return;
+      var foundIds = Object.keys(CK.found);
+      var extra = CK.extra.map(function (e) { return e.code + ' (' + e.why + ')'; });
+      run(call('finishCheck', { location: CK.location, found: foundIds, extra: extra }), 'Saving check…').then(function (r) {
+        (r.checked || []).forEach(function (c) { if (S.byId[c.id]) S.byId[c.id].checked = new Date(c.checked); });
+        CK = null; localStorage.removeItem('ss_check');
+        go('check', { result: r }, true);
+      });
+    });
+  },
+  rpTab: function (el) { RP.tab = el.dataset.v; render(); },
+  rpDays: function (el) { RP.mdays = Number(el.dataset.v); render(); },
+  saveStaff: function (el) { saveStaff(el.dataset.v); },
+  saveSettings: saveSettings,
+  savePassword: function () {
+    var o = $('pw_old').value, n = $('pw_new').value, n2 = $('pw_new2').value;
+    if (n !== n2) return toast('The two new passwords are not the same.', 'bad');
+    if (n.length < 6) return toast('New password must be at least 6 characters.', 'bad');
+    run(call('changePassword', { oldPassword: o, newPassword: n }), 'Saving…', 'Password changed ✓').then(function (d) {
+      S.token = d.token; localStorage.setItem('ss_token', d.token); back();
+    });
+  },
+  logout: function () {
+    ask({ title: 'Log out?', ok: 'Log out' }).then(function (ok) {
+      if (!ok) return;
+      call('logout').catch(function () {}).then(function () { logoutLocal(); });
+    });
+  },
+  scanClose: function () { closeScanner(); },
+  scanPhoto: function () { $('barcodeFile').click(); }
+};
+
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act],[data-go]');
+  if (!el || el.disabled) return;
+  if (el.dataset.act) {
+    var fn = ACT[el.dataset.act];
+    if (fn) { e.preventDefault(); fn(el, e); }
+    return;
+  }
+  if (el.dataset.go) {
+    e.preventDefault();
+    var p = el.dataset.p ? JSON.parse(el.dataset.p) : {};
+    if (el.dataset.go === 'staffEdit' && !STAFF) return;
+    go(el.dataset.go, p);
+  }
+});
+
+/* refresh data when the app comes back to the screen */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && S.me && Date.now() - S.loadedAt > 120000 && $('scanWrap').classList.contains('hidden')) {
+    loadData(true).catch(function () {});
+  }
+});
+
+/* ---------- start ---------- */
+(function start() {
+  history.replaceState({ d: 0 }, '');
+  if (!S.token) { NAV = [{ name: 'login', p: {} }]; render(); return; }
+  NAV = [{ name: 'home', p: {} }];
+  busy(true, 'Loading stock…');
+  call('getData').then(function (d) { busy(false); applyData(d); render(); })
+    .catch(function (e) { busy(false); if (S.me === null && S.token) { NAV = [{ name: 'login', p: { reason: e.message } }]; render(); } });
+})();
+</script>
+</body>
+</html>
