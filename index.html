@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f3d3e">
 <title>Showroom Stock</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
 :root{
@@ -109,8 +109,12 @@ nav.bottom .scanbtn svg{width:30px;height:30px}
 #scanWrap{position:fixed;inset:0;background:#0b0f0e;z-index:60;display:flex;flex-direction:column;color:#fff}
 #scanWrap .top{display:flex;align-items:center;padding:12px 14px;gap:10px}
 #scanWrap .top b{flex:1;font-size:17px}
-#reader{width:100%;max-width:640px;margin:0 auto;flex:0 0 auto;background:#000}
-#reader video{width:100%!important;object-fit:cover}
+#reader{position:relative;width:100%;max-width:640px;margin:0 auto;flex:0 0 auto;background:#000}
+#reader video{display:block;width:100%;height:auto;max-height:62vh;object-fit:contain}
+#reader .guide{position:absolute;left:4%;right:4%;border:3px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+#reader .guide i{position:absolute;left:6%;right:6%;top:50%;height:2px;background:rgba(255,80,80,.85)}
+#reader .torch{position:absolute;right:10px;bottom:10px;border:0;border-radius:999px;padding:8px 14px;background:rgba(0,0,0,.55);color:#fff;font-weight:600}
+#reader .torch.on{background:#ffd54a;color:#111}
 #scanMsg{padding:12px 16px;text-align:center;font-size:16px;min-height:48px}
 #scanMsg.ok{color:#7ee2a0} #scanMsg.bad{color:#ff9a9a} #scanMsg.warn{color:#ffd28a}
 #scanWrap .bottom{margin-top:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-width:640px;width:100%;margin-left:auto;margin-right:auto}
@@ -152,7 +156,6 @@ details.more summary{cursor:pointer;color:var(--pri);font-weight:600;padding:10p
 <div id="dlgWrap" class="hidden"><div id="dlg"></div></div>
 <div id="busy" class="hidden"><div class="spin"></div><div id="busyText">Loading…</div></div>
 <div id="toast" class="hidden"></div>
-<div id="reader-file" class="hidden"></div>
 <input id="labelFile" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="barcodeFile" type="file" accept="image/*" capture="environment" class="hidden">
 
@@ -949,24 +952,60 @@ function prepareImage(file) {
     im.src = url;
   });
 }
+/* ---- barcode readers ----
+   1. The phone's own barcode reader (Android Chrome): fast, reads thin serial barcodes well.
+   2. ZXing (works everywhere, used on iPhone): "try harder" mode.
+   3. jsQR for QR codes in photos. */
+var NATIVE_FORMATS = ['code_128', 'code_39', 'code_93', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'qr_code', 'data_matrix'];
+var NATIVE = null;
+function nativeDetector() {
+  if (NATIVE !== null) return NATIVE;
+  NATIVE = false;
+  if ('BarcodeDetector' in window) {
+    try { NATIVE = new BarcodeDetector({ formats: NATIVE_FORMATS }); }
+    catch (e) { try { NATIVE = new BarcodeDetector(); } catch (e2) { NATIVE = false; } }
+  }
+  return NATIVE;
+}
+var ZX = null;
+function zxReader() {
+  if (ZX || !window.ZXing) return ZX;
+  var F = ZXing.BarcodeFormat, hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.CODE_128, F.CODE_39, F.CODE_93, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR, F.QR_CODE, F.DATA_MATRIX]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  ZX = new ZXing.MultiFormatReader();
+  ZX.setHints(hints);
+  return ZX;
+}
+function zxDecode(c) {
+  var r = zxReader();
+  if (!r) return null;
+  try {
+    var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)));
+    return r.decodeWithState(bmp).getText();
+  } catch (e) { return null; }
+  finally { try { r.reset(); } catch (e) {} }
+}
+/* All codes we can find in a still image (canvas) */
 function codesFromCanvas(c) {
   var codes = [];
+  var add = function (t) { if (t && codes.indexOf(t) === -1) codes.push(t); };
   try {
     if (window.jsQR) {
       var d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
       var q = jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
-      if (q && q.data) codes.push(q.data);
+      if (q) add(q.data);
     }
   } catch (e) {}
-  if (!('BarcodeDetector' in window)) return Promise.resolve(codes);
-  return new Promise(function (resolve) {
-    var done = false, fin = function () { if (!done) { done = true; resolve(codes); } };
-    setTimeout(fin, 2500);
-    try {
-      new BarcodeDetector().detect(c).then(function (found) {
-        found.forEach(function (b) { if (b.rawValue && codes.indexOf(b.rawValue) === -1) codes.push(b.rawValue); });
-      }).catch(function () {}).then(fin);
-    } catch (e) { fin(); }
+  var det = nativeDetector();
+  var native = !det ? Promise.resolve() : new Promise(function (resolve) {
+    var t = setTimeout(resolve, 2500);
+    det.detect(c).then(function (found) { found.forEach(function (b) { add(b.rawValue); }); })
+      .catch(function () {}).then(function () { clearTimeout(t); resolve(); });
+  });
+  return native.then(function () {
+    if (!codes.length) add(zxDecode(c));
+    return codes;
   });
 }
 $('labelFile').addEventListener('change', function () {
@@ -1001,38 +1040,98 @@ $('labelFile').addEventListener('change', function () {
 /* =========================================================
    SCANNER (live camera, or photo as backup)
    ========================================================= */
-var SC = { qr: null, opts: null, last: '', lastAt: 0, count: 0, log: [] };
+var SC = { stream: null, video: null, timer: null, busy: false, frame: 0, torch: false, opts: null, last: '', lastAt: 0, count: 0, log: [] };
+var BAND = { top: 0.30, height: 0.40 };  // the white box: middle 40% of the picture
 function openScanner(opts) {
-  SC.opts = opts; SC.last = ''; SC.count = 0; SC.log = [];
+  SC.opts = opts; SC.last = ''; SC.count = 0; SC.log = []; SC.frame = 0; SC.torch = false;
   $('scanTitle').textContent = opts.title || 'Scan';
   $('scanCount').classList.add('hidden');
   $('scanList').innerHTML = '';
-  scanMsg(opts.hint || 'Point the camera at the barcode or QR code', '');
+  scanMsg(opts.hint || 'Put the barcode inside the box. Hold steady, 10–20 cm away.', '');
   $('scanWrap').classList.remove('hidden');
-  $('reader').style.display = '';
   history.pushState({ scan: 1 }, '');
-  if (!window.Html5Qrcode) { scanMsg('Live scanner did not load (internet?). Use "Take a photo" or type the code.', 'warn'); $('reader').style.display = 'none'; return; }
-  try {
-    var F2 = window.Html5QrcodeSupportedFormats;
-    var formats = F2 ? [F2.QR_CODE, F2.DATA_MATRIX, F2.CODE_128, F2.CODE_39, F2.CODE_93, F2.EAN_13, F2.EAN_8, F2.UPC_A, F2.UPC_E, F2.ITF, F2.CODABAR, F2.PDF_417, F2.AZTEC] : undefined;
-    SC.qr = new Html5Qrcode('reader', { formatsToSupport: formats, verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-    SC.qr.start({ facingMode: 'environment' }, {
-      fps: 12, aspectRatio: 1.333,
-      qrbox: function (w, h) { return { width: Math.floor(w * 0.9), height: Math.floor(Math.min(h * 0.55, w * 0.6)) }; }
-    }, onScanned, function () {}).catch(function () {
-      scanMsg('The live camera is not available here. Tap "Take a photo of the barcode", or type the code.', 'warn');
-      $('reader').style.display = 'none'; SC.qr = null;
+  var rd = $('reader');
+  rd.style.display = '';
+  rd.innerHTML = '<video playsinline muted autoplay></video><div class="guide" style="top:' + BAND.top * 100 + '%;height:' + BAND.height * 100 + '%"><i></i></div>' +
+    '<button class="torch hidden" data-act="scanTorch">Torch</button>';
+  SC.video = rd.querySelector('video');
+  var noCam = function (why) { scanMsg(why + ' Tap "Take a photo of the barcode", or type the code.', 'warn'); rd.style.display = 'none'; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return noCam('The live camera is not available here.');
+  navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
+    .then(function (stream) {
+      if (!SC.opts) { stream.getTracks().forEach(function (t) { t.stop(); }); return; } // closed meanwhile
+      SC.stream = stream;
+      SC.video.srcObject = stream;
+      SC.video.play().catch(function () {});
+      var track = stream.getVideoTracks()[0];
+      try {
+        var caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.indexOf('continuous') !== -1) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+        if (caps.torch) rd.querySelector('.torch').classList.remove('hidden');
+      } catch (e) {}
+      if (!nativeDetector() && !window.ZXing) scanMsg('Scanner did not load (internet?). Take a photo or type the code.', 'warn');
+      scanLoop();
+    })
+    .catch(function (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) noCam('Camera permission is blocked. Allow the camera for this site in the browser settings (tap the lock icon near the address).');
+      else noCam('The camera could not start.');
     });
-  } catch (e) {
-    scanMsg('The live camera is not available here. Tap "Take a photo of the barcode", or type the code.', 'warn');
-    $('reader').style.display = 'none'; SC.qr = null;
+}
+function scanLoop() {
+  clearTimeout(SC.timer);
+  if (!SC.stream || !SC.opts) return;
+  var v = SC.video;
+  if (v.readyState >= 2 && v.videoWidth && !SC.busy) {
+    SC.busy = true;
+    scanFrame(v).then(function (code) { SC.busy = false; if (code) onScanned(code); }, function () { SC.busy = false; });
   }
+  SC.timer = setTimeout(scanLoop, 110);
+}
+var bandCanvas = document.createElement('canvas');
+function scanFrame(v) {
+  SC.frame++;
+  var vw = v.videoWidth, vh = v.videoHeight;
+  var det = nativeDetector();
+  if (det && (SC.frame % 5 !== 0 || !window.ZXing)) {
+    // Phone's own reader: look at the whole picture, prefer the code nearest the middle of the box.
+    // (Every 5th frame ZXing gets a turn too, in case the phone's reader misses a code.)
+    return det.detect(v).then(function (list) {
+      if (!list || !list.length) return null;
+      var cy = vh * (BAND.top + BAND.height / 2), cx = vw / 2;
+      list.sort(function (a, b) {
+        var da = Math.hypot(a.boundingBox.x + a.boundingBox.width / 2 - cx, a.boundingBox.y + a.boundingBox.height / 2 - cy);
+        var db = Math.hypot(b.boundingBox.x + b.boundingBox.width / 2 - cx, b.boundingBox.y + b.boundingBox.height / 2 - cy);
+        return da - db;
+      });
+      return list[0].rawValue || null;
+    }).catch(function () { return null; });
+  }
+  if (!window.ZXing) return Promise.resolve(null);
+  // ZXing: read only the box area (faster, sharper); every 4th frame try the whole picture
+  var full = SC.frame % 4 === 0;
+  var sx = full ? 0 : Math.round(vw * 0.04), sw = full ? vw : Math.round(vw * 0.92);
+  var sy = full ? 0 : Math.round(vh * BAND.top), sh = full ? vh : Math.round(vh * BAND.height);
+  var scale = Math.min(1, 1280 / sw);
+  bandCanvas.width = Math.round(sw * scale); bandCanvas.height = Math.round(sh * scale);
+  var ctx = bandCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(v, sx, sy, sw, sh, 0, 0, bandCanvas.width, bandCanvas.height);
+  return Promise.resolve(zxDecode(bandCanvas));
+}
+function toggleTorch() {
+  if (!SC.stream) return;
+  SC.torch = !SC.torch;
+  var track = SC.stream.getVideoTracks()[0];
+  track.applyConstraints({ advanced: [{ torch: SC.torch }] }).catch(function () { toast('Torch not supported on this phone', 'bad'); });
+  var b = document.querySelector('#reader .torch'); if (b) b.classList.toggle('on', SC.torch);
 }
 function scanMsg(t, k) { var m = $('scanMsg'); m.textContent = t; m.className = k || ''; }
 function closeScanner() {
   $('scanWrap').classList.add('hidden');
-  var q = SC.qr; SC.qr = null;
-  if (q) { try { q.stop().then(function () { q.clear(); }).catch(function () {}); } catch (e) {} }
+  clearTimeout(SC.timer);
+  if (SC.stream) { SC.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); }
+  SC.stream = null;
+  if (SC.video) { try { SC.video.srcObject = null; } catch (e) {} }
+  $('reader').innerHTML = '';
   var done = SC.opts && SC.opts.onClose; SC.opts = null;
   if (done) done();
 }
@@ -1096,33 +1195,30 @@ function makeCanvas(im, max, rotate) {
   ctx.drawImage(im, 0, 0, w, h);
   return c;
 }
-function zxingCanvas(c) {
-  if (!window.Html5Qrcode) return Promise.resolve([]);
-  return new Promise(function (resolve) {
-    c.toBlob(function (blob) {
-      if (!blob) return resolve([]);
-      var f = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
-      var r = new Html5Qrcode('reader-file', { verbose: false });
-      r.scanFile(f, false).then(function (t) { resolve([t]); }).catch(function () { resolve([]); })
-        .then(function () { try { r.clear(); } catch (e) {} });
-    }, 'image/jpeg', 0.92);
-  });
+/* A horizontal strip of the photo (from `top`, `height` = share of the photo), up to 2400 px wide */
+function makeStrip(im, top, height) {
+  var W = im.naturalWidth, H = im.naturalHeight;
+  var sy = Math.round(H * top), sh = Math.round(H * height);
+  var s = Math.min(1, 2400 / W);
+  var c = document.createElement('canvas');
+  c.width = Math.round(W * s); c.height = Math.round(sh * s);
+  c.getContext('2d').drawImage(im, 0, sy, W, sh, 0, 0, c.width, c.height);
+  return c;
 }
 function decodeFile(file) {
   return new Promise(function (resolve) {
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
       URL.revokeObjectURL(url);
-      var tries = [[2000, false], [1280, false], [900, false], [1280, true], [2600, false], [900, true]];
+      // whole photo at a few sizes, turned sideways, then overlapping strips in more detail
+      var tries = [[2000, false], [1280, false], [900, false], [1280, true], [2600, false], [900, true],
+        ['strip', 0], ['strip', 0.25], ['strip', 0.5], ['strip', 0.125], ['strip', 0.375]];
       var i = 0;
       var next = function () {
         if (i >= tries.length) return askAi();
         var t = tries[i++];
-        var c = makeCanvas(im, t[0], t[1]);
-        codesFromCanvas(c).then(function (codes) {
-          if (codes.length) return resolve(codes);
-          zxingCanvas(c).then(function (z) { if (z.length) resolve(z); else next(); });
-        });
+        var c = t[0] === 'strip' ? makeStrip(im, t[1], 0.5) : makeCanvas(im, t[0], t[1]);
+        codesFromCanvas(c).then(function (codes) { if (codes.length) resolve(codes); else next(); });
       };
       var askAi = function () {
         if (!S.settings || !S.settings.hasGeminiKey) return resolve([]);
@@ -1611,6 +1707,7 @@ var ACT = {
     });
   },
   scanClose: function () { closeScanner(); },
+  scanTorch: function () { toggleTorch(); },
   scanPhoto: function () { $('barcodeFile').click(); }
 };
 
