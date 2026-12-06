@@ -180,7 +180,20 @@ function age(d) { return d ? Math.floor((Date.now() - d.getTime()) / 864e5) : 0;
 function ageText(d) { var n = age(d); return n === 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
 function yes(v) { return v === true || /^(yes|y|true|1)$/i.test(String(v).trim()); }
 function mkey(b, m) { return String(b || '').trim().toUpperCase() + '|' + String(m || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
-function cleanCode(s) { return String(s || '').replace(/^(S\/N|SN|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').replace(/\s+/g, '').toUpperCase(); }
+function cleanCode(s) { return lgSerial(String(s || '').replace(/^(S\/N|SN|S\.?\s*NO\.?|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').replace(/\s+/g, '').toUpperCase()); }
+/* LG barcodes hold the S.No with a code before it and "IN" after it:
+   barcode JXN0510NRQV194132IN = S.No 510NRQV194132. Keep only the S.No. */
+function lgSerial(s) { var m = /^[A-Z][A-Z0-9]{1,4}(\d{3}[A-Z]{4}\d{6})IN$/.exec(s); return m ? m[1] : s; }
+/* Whirlpool prints the serial twice: "Sr. No: INR2644XGWMQ" and inside the big barcode "33036012644XGWMQ"
+   (FG code + 2 characters + the same last 9). Both mean the same piece, so we match them by those last 9. */
+function serialTail(s) {
+  var m = /^(?:IN[A-Z]|\d{7})(\d{4}[A-Z0-9]{5})$/.exec(String(s || '').toUpperCase());
+  return m && /[A-Z]/.test(m[1]) ? m[1] : '';
+}
+function findSerial(s) {
+  var up = cleanCode(s), t = serialTail(up);
+  return S.bySerial[up] || (t && S.byTail && S.byTail[t]) || null;
+}
 function cleanModel(s) { return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 function can(p) { return !!(S.me && S.me.perms.indexOf(p) !== -1); }
 function catShort(c) { return c === 'Washing Machine' ? 'WM' : c; }
@@ -302,19 +315,34 @@ function upsertModel(row) {
   if (i === -1) S.models.push(m); else S.models[i] = m;
   rebuild();
 }
+/* A piece or model saved WITHOUT a brand (e.g. old TV data) is counted under the brand
+   that model number belongs to, so "55P7 PRO" and "Haier 55P7 PRO" are one model. */
+function buildBrandByModel() {
+  var seen = {};
+  var note = function (b, m) { b = String(b || '').trim(); if (!b || !m) return; var k = cleanModel(m); (seen[k] = seen[k] || {})[b.toUpperCase()] = b; };
+  S.models.forEach(function (m) { note(m.brand, m.model); });
+  S.pieces.forEach(function (p) { note(p.brand, p.model); });
+  S.brandByModel = {};
+  Object.keys(seen).forEach(function (k) { var bs = Object.keys(seen[k]); if (bs.length === 1) S.brandByModel[k] = seen[k][bs[0]]; });
+}
+function brandOf(x) { return String(x.brand || '').trim() || (S.brandByModel && S.brandByModel[cleanModel(x.model)]) || ''; }
+function pkey(x) { return mkey(brandOf(x), x.model); }
 function rebuild() {
-  S.byId = {}; S.bySerial = {}; S.modelMap = {}; S.byBarcode = {}; S.groups = {};
-  S.models.forEach(function (m) {
-    var k = mkey(m.brand, m.model);
-    S.modelMap[k] = m;
+  S.byId = {}; S.bySerial = {}; S.byTail = {}; S.modelMap = {}; S.byBarcode = {}; S.groups = {};
+  buildBrandByModel();
+  // library entries with a brand first, so a brand-less duplicate merges into them
+  S.models.slice().sort(function (a, b) { return (a.brand ? 0 : 1) - (b.brand ? 0 : 1); }).forEach(function (m) {
+    var k = pkey(m);
+    if (!S.modelMap[k]) S.modelMap[k] = m;
+    if (!m.brand) S.modelMap[mkey('', m.model)] = S.modelMap[k];
     String(m.barcodes || '').split(/[\s,]+/).filter(String).forEach(function (b) { S.byBarcode[b] = k; });
-    S.groups[k] = { key: k, brand: m.brand, model: m.model, category: m.category, size: m.size, m: m, stock: [], damaged: [], sold: [], all: [] };
+    if (!S.groups[k]) S.groups[k] = { key: k, brand: brandOf(m), model: m.model, category: m.category, size: m.size, m: S.modelMap[k], stock: [], damaged: [], sold: [], all: [] };
   });
   S.pieces.forEach(function (p) {
     S.byId[p.id] = p;
-    if (p.serial) S.bySerial[p.serial.toUpperCase()] = p;
-    var k = mkey(p.brand, p.model);
-    var g = S.groups[k] || (S.groups[k] = { key: k, brand: p.brand, model: p.model, category: p.category, size: p.size, m: S.modelMap[k] || null, stock: [], damaged: [], sold: [], all: [] });
+    if (p.serial) { S.bySerial[p.serial.toUpperCase()] = p; S.bySerial[cleanCode(p.serial)] = p; var tl = serialTail(p.serial); if (tl) S.byTail[tl] = p; }
+    var k = pkey(p);
+    var g = S.groups[k] || (S.groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, m: S.modelMap[k] || null, stock: [], damaged: [], sold: [], all: [] });
     g.all.push(p);
     if (p.status === 'In Stock') g.stock.push(p);
     else if (p.status === 'Damaged') g.damaged.push(p);
@@ -365,7 +393,7 @@ window.addEventListener('popstate', function () {
 function cur() { return NAV[NAV.length - 1] || { name: 'home', p: {} }; }
 
 var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 'Add stock', sell: 'Sell', edit: 'Edit piece', modelEdit: 'Edit model',
-  list: 'Alerts', move: 'Move stock', check: 'Stock check', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
+  list: 'Alerts', move: 'Move stock', check: 'Stock check', tally: 'Monthly tally', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
 
 function render() {
   var c = cur();
@@ -472,6 +500,7 @@ V.home = function () {
   if (can('sell')) qa.push('<button class="btn ghost" data-act="sellScan">Sell a piece</button>');
   if (can('move')) qa.push('<button class="btn ghost" data-go="move">Move stock</button>');
   if (can('check')) qa.push('<button class="btn ghost" data-go="check">Stock check</button>');
+  if (can('tally')) qa.push('<button class="btn ghost" data-go="tally">Monthly tally</button>');
   return '<div style="margin:2px 2px 12px"><div style="font-size:20px;font-weight:700">Namaste, ' + esc(first) + '</div>' +
     '<div class="muted small">' + esc(S.me.role) + ' · data from ' + fmtDT(new Date(S.loadedAt)) + '</div></div>' +
     '<div class="search" data-act="openSearch">' + IC.search + '<span class="muted">Search model, serial, customer…</span></div>' +
@@ -529,8 +558,8 @@ function stockList() {
   }
   var groups = {};
   list.forEach(function (p) {
-    var k = mkey(p.brand, p.model);
-    var g = groups[k] || (groups[k] = { key: k, brand: p.brand, model: p.model, category: p.category, size: p.size, n: 0, locs: {} });
+    var k = pkey(p);
+    var g = groups[k] || (groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, n: 0, locs: {} });
     g.n++; g.locs[p.location] = (g.locs[p.location] || 0) + 1;
   });
   var gl = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return (a.brand + a.model).localeCompare(b.brand + b.model); });
@@ -549,7 +578,7 @@ function pieceRow(p) {
   var sub = esc(p.id) + ' · ' + esc(p.location || '-') + ' · ';
   sub += p.status === 'Sold' ? 'sold ' + fmtD(p.soldDate) + (p.customer ? ' to ' + esc(p.customer) : '') : 'in stock ' + ageText(p.added);
   return '<div class="row" data-go="piece" data-p="' + attr({ id: p.id }) + '"><div class="grow"><b class="mono">' + esc(p.serial) + '</b>' +
-    '<div class="muted small">' + esc(p.brand + ' ' + p.model) + '</div><div class="muted tiny">' + sub + '</div></div>' + statusBadge(p.status) + '</div>';
+    '<div class="muted small">' + esc(brandOf(p) + ' ' + p.model) + '</div><div class="muted tiny">' + sub + '</div></div>' + statusBadge(p.status) + '</div>';
 }
 
 /* ---------- MODEL ---------- */
@@ -608,7 +637,7 @@ V.piece = function (p) {
   var x = S.byId[p.id];
   if (!x) return '<div class="empty">Piece not found (maybe deleted). Tap refresh.</div>';
   var cat = x.category;
-  var kv = [['Stock ID', esc(x.id)], ['Serial', '<b class="mono">' + esc(x.serial) + '</b>'], ['Brand', esc(x.brand)], ['Model', esc(x.model)], ['Type', esc(cat)]];
+  var kv = [['Stock ID', esc(x.id)], ['Serial', '<b class="mono">' + esc(x.serial) + '</b>'], ['Brand', esc(brandOf(x)) + (x.brand ? '' : ' <span class="muted small">(not saved in sheet)</span>')], ['Model', esc(x.model)], ['Type', esc(cat)]];
   ['size', 'type', 'variant', 'star', 'colour'].forEach(function (f) { if (x[f]) kv.push([fieldLabel(cat, f), esc(x[f])]); });
   if (x.mrp) kv.push(['MRP', money(x.mrp)]);
   if (x.mfg) kv.push(['Manufactured', esc(x.mfg)]);
@@ -638,13 +667,13 @@ V.piece = function (p) {
   if (can('log')) a.push('<button class="btn line" data-act="history" data-v="' + esc(x.id) + '">History</button>');
   if (st === 'Sold' && can('undo')) a.push('<button class="btn line" data-act="pieceAct" data-v="undoSale">Undo sale</button>');
   if (can('delete')) a.push('<button class="btn line" style="color:var(--bad)" data-act="pieceAct" data-v="deletePiece">Delete</button>');
-  if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(mkey(x.brand, x.model)) + '">Add another piece of this model</button>');
+  if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(pkey(x)) + '">Add another piece of this model</button>');
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' + statusBadge(st) + '<span class="badge b-cat">' + esc(cat) + '</span>' +
     (st === 'In Stock' ? '<span class="muted small">in stock ' + ageText(x.added) + '</span>' : '') + '</div>' +
-    '<h2 style="margin:4px 0 12px">' + esc(x.brand + ' ' + x.model) + '</h2>' +
+    '<h2 style="margin:4px 0 12px">' + esc(brandOf(x) + ' ' + x.model) + '</h2>' +
     '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
     '<div class="actions">' + a.join('') + '</div>' +
-    '<div style="margin-top:10px"><a class="small muted" data-go="model" data-p="' + attr({ key: mkey(x.brand, x.model) }) + '" style="cursor:pointer;text-decoration:underline">See all pieces of this model</a></div>';
+    '<div style="margin-top:10px"><a class="small muted" data-go="model" data-p="' + attr({ key: pkey(x) }) + '" style="cursor:pointer;text-decoration:underline">See all pieces of this model</a></div>';
 };
 
 var PIECE_ACTIONS = {
@@ -826,7 +855,7 @@ function addCode(code, mode) {
   }
   if (isEan(code) && mode !== 'serial-force') {
     F.barcode = code;
-    return { kind: 'warn', text: 'That is the product barcode (EAN), not the serial. Saved it for this model. Now scan the SERIAL barcode.' };
+    return { kind: 'warn', text: 'That is the small product barcode. Now scan the BIG barcode (the long one) for the serial.' };
   }
   if (mode === 'smart' && !F.model) {
     var up = cleanModel(code);
@@ -835,11 +864,24 @@ function addCode(code, mode) {
   }
   return addSerial(code);
 }
+/* The small product barcode (EAN) was seen together with the serial: use it to fill the model
+   if it is known, otherwise remember it for this model. */
+function addEan(ean) {
+  if (!ean) return '';
+  if (S.byBarcode[ean] && !F.model) {
+    var m = S.modelMap[S.byBarcode[ean]];
+    if (m) { F.brand = m.brand; F.model = m.model; F.barcode = ean; F.src.brand = 'model'; applyModel(); return m.brand + ' ' + m.model + ' · '; }
+  }
+  if (!F.barcode) F.barcode = ean;
+  return '';
+}
 function addSerial(s) {
   s = cleanCode(s);
   if (s.length < 4) return { kind: 'bad', text: 'Too short for a serial: ' + s };
   if (F.serials.indexOf(s) !== -1) return { kind: 'warn', text: s + ' is already in the list' };
-  var ex = S.bySerial[s];
+  var t = serialTail(s);
+  if (t && F.serials.some(function (x) { return serialTail(x) === t; })) return { kind: 'warn', text: s + ' is already in the list' };
+  var ex = findSerial(s);
   F.serials.push(s);
   if (ex) return { kind: 'bad', text: s + ' is ALREADY saved as ' + ex.id + ' (' + ex.status + '). It will be skipped.' };
   if (F.model && cleanModel(s) === cleanModel(F.model)) return { kind: 'warn', text: 'Added ' + s + ' but it looks like the MODEL number. Check it.' };
@@ -868,7 +910,7 @@ V.add = function (p) {
     fld('country', 'Made in', 'India') + fld('other', 'Other details', '');
   var filled = LEARN.filter(function (f) { return F[f]; }).length;
   var openDetails = !(F.info === 'model') || F.unsure.length;
-  var dupCount = F.serials.filter(function (s) { return S.bySerial[s]; }).length;
+  var dupCount = F.serials.filter(function (s) { return findSerial(s); }).length;
   var newCount = F.serials.length - dupCount;
   return '<div class="seg">' + S.categories.map(function (c) { return '<button class="' + (c === cat ? 'on' : '') + '" data-act="addCat" data-v="' + esc(c) + '">' + esc(c === 'Washing Machine' ? 'Washing M.' : c) + '</button>'; }).join('') + '</div>' +
     '<div class="grid2" style="margin-top:12px"><button class="btn" data-act="addScan">' + IC.scan + 'Scan code</button>' +
@@ -885,7 +927,7 @@ V.add = function (p) {
     '<label class="f"><span>Serial number(s): one per piece</span></label>' +
     '<form class="search" id="serialForm"><input id="serialIn" placeholder="Type serial and press Enter" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">Add</button></form>' +
     '<button class="btn ghost block" style="margin-top:8px" data-act="addScanSerials">' + IC.scan + 'Scan serials (many pieces)</button>' +
-    '<div class="serials">' + F.serials.map(function (s, i) { var ex = S.bySerial[s]; return '<span class="serial ' + (ex ? 'dup' : '') + '" title="' + (ex ? 'Already saved as ' + esc(ex.id) : '') + '">' + esc(s) + (ex ? ' (already ' + esc(ex.id) + ')' : '') + '<button data-act="rmSerial" data-v="' + i + '" aria-label="Remove">×</button></span>'; }).join('') + '</div>' +
+    '<div class="serials">' + F.serials.map(function (s, i) { var ex = findSerial(s); return '<span class="serial ' + (ex ? 'dup' : '') + '" title="' + (ex ? 'Already saved as ' + esc(ex.id) : '') + '">' + esc(s) + (ex ? ' (already ' + esc(ex.id) + ')' : '') + '<button data-act="rmSerial" data-v="' + i + '" aria-label="Remove">×</button></span>'; }).join('') + '</div>' +
     (F.barcode ? '<div class="muted small" style="margin-top:8px">Product barcode: <span class="mono">' + esc(F.barcode) + '</span> (will be remembered for this model)</div>' : '') +
     '<button class="btn okb block" style="margin-top:18px" data-act="saveAdd"' + (newCount ? '' : ' disabled') + '>' + (newCount ? 'Save ' + newCount + ' piece' + (newCount > 1 ? 's' : '') : 'Add a serial to save') + '</button>' +
     '<button class="btn line block" style="margin-top:10px" data-act="clearAdd">Start a different model</button>';
@@ -908,7 +950,7 @@ function saveAdd() {
   var miss = [];
   if (!F.brand) miss.push('brand');
   if (!F.model) miss.push('model number');
-  var serials = F.serials.filter(function (s) { return !S.bySerial[s]; });
+  var serials = F.serials.filter(function (s) { return !findSerial(s); });
   if (!serials.length) miss.push('serial number');
   if (miss.length) { toast('Please fill: ' + miss.join(', '), 'bad'); return; }
   var piece = {};
@@ -945,8 +987,7 @@ function prepareImage(file) {
       c2.width = Math.round(c.width * small); c2.height = Math.round(c.height * small);
       c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
       var dataUrl = c2.toDataURL('image/jpeg', 0.85);
-      URL.revokeObjectURL(url);
-      codesFromCanvas(c).then(function (codes) { resolve({ base64: dataUrl.split(',')[1], codes: codes }); });
+      findCodesInImage(im).then(function (codes) { URL.revokeObjectURL(url); resolve({ base64: dataUrl.split(',')[1], codes: codes }); });
     };
     im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not open that photo.')); };
     im.src = url;
@@ -967,24 +1008,36 @@ function nativeDetector() {
   }
   return NATIVE;
 }
-var ZX = null;
-function zxReader() {
-  if (ZX || !window.ZXing) return ZX;
+/* Two ZXing readers: LONG = serial-type barcodes and QR (tried first), EAN = the small product barcode.
+   Labels like Whirlpool have both; trying LONG first means the big serial barcode wins. */
+var ZX = {};
+function zxReader(kind) {
+  if (ZX[kind] || !window.ZXing) return ZX[kind] || null;
   var F = ZXing.BarcodeFormat, hints = new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.CODE_128, F.CODE_39, F.CODE_93, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR, F.QR_CODE, F.DATA_MATRIX]);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, kind === 'ean' ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]
+    : [F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR, F.QR_CODE, F.DATA_MATRIX]);
   hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-  ZX = new ZXing.MultiFormatReader();
-  ZX.setHints(hints);
-  return ZX;
+  ZX[kind] = new ZXing.MultiFormatReader();
+  ZX[kind].setHints(hints);
+  return ZX[kind];
 }
-function zxDecode(c) {
-  var r = zxReader();
+function zxDecode(c, kind) {
+  if (!kind) return zxDecode(c, 'long') || zxDecode(c, 'ean');
+  var r = zxReader(kind);
   if (!r) return null;
   try {
     var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)));
     return r.decodeWithState(bmp).getText();
   } catch (e) { return null; }
   finally { try { r.reset(); } catch (e) {} }
+}
+function isProductCode(t) { return /^\d{8}$|^\d{12,13}$/.test(String(t || '')); }
+/* Several codes seen at once: the big serial barcode first, then QR / others, the product barcode (EAN) last */
+function rankCodes(list) {
+  return list.slice().sort(function (a, b) {
+    var ra = isProductCode(a.text) ? 2 : a.twoD ? 1 : 0, rb = isProductCode(b.text) ? 2 : b.twoD ? 1 : 0;
+    return ra - rb || (b.w || 0) - (a.w || 0) || b.text.length - a.text.length;
+  });
 }
 /* All codes we can find in a still image (canvas) */
 function codesFromCanvas(c) {
@@ -1004,8 +1057,9 @@ function codesFromCanvas(c) {
       .catch(function () {}).then(function () { clearTimeout(t); resolve(); });
   });
   return native.then(function () {
-    if (!codes.length) add(zxDecode(c));
-    return codes;
+    if (!codes.some(function (t) { return !isProductCode(t); })) add(zxDecode(c, 'long'));
+    if (!codes.length) add(zxDecode(c, 'ean'));
+    return rankCodes(codes.map(function (t) { return { text: t }; })).map(function (x) { return x.text; });
   });
 }
 $('labelFile').addEventListener('change', function () {
@@ -1029,7 +1083,9 @@ $('labelFile').addEventListener('change', function () {
     (r.img.codes || []).forEach(function (c) { if (isEan(c)) F.barcode = c; });
     var known = applyModel();
     var msg = known ? 'Label read. This model is known, details checked from memory.' : 'Label read. Check the blue boxes.';
-    if (d.serial) { var sr = addSerial(d.serial); if (sr.kind !== 'ok') msg += ' ' + sr.text; }
+    var big = (r.img.codes || []).filter(function (c) { return !isProductCode(c) && serialTail(c) && serialTail(c) === serialTail(d.serial); })[0];
+    if (big) d.serial = big;
+    if (d.serial) { var sr = addSerial(d.serial); msg += d.serial_from ? ' Serial taken from the big barcode: ' + d.serial + '.' : ''; if (sr.kind !== 'ok') msg += ' ' + sr.text; }
     else msg += ' No serial on this label: scan or type it.';
     F.info = known ? 'model' : (F.info || 'new');
     toast(msg, 'ok', 4500);
@@ -1043,7 +1099,7 @@ $('labelFile').addEventListener('change', function () {
 var SC = { stream: null, video: null, timer: null, busy: false, frame: 0, torch: false, opts: null, last: '', lastAt: 0, count: 0, log: [] };
 var BAND = { top: 0.30, height: 0.40 };  // the white box: middle 40% of the picture
 function openScanner(opts) {
-  SC.opts = opts; SC.last = ''; SC.count = 0; SC.log = []; SC.frame = 0; SC.torch = false;
+  SC.opts = opts; SC.eanAt = 0; SC.ean = null; SC.last = ''; SC.count = 0; SC.log = []; SC.frame = 0; SC.torch = false;
   $('scanTitle').textContent = opts.title || 'Scan';
   $('scanCount').classList.add('hidden');
   $('scanList').innerHTML = '';
@@ -1083,7 +1139,7 @@ function scanLoop() {
   var v = SC.video;
   if (v.readyState >= 2 && v.videoWidth && !SC.busy) {
     SC.busy = true;
-    scanFrame(v).then(function (code) { SC.busy = false; if (code) onScanned(code); }, function () { SC.busy = false; });
+    scanFrame(v).then(function (r) { SC.busy = false; if (r) gotFrame(r); }, function () { SC.busy = false; });
   }
   SC.timer = setTimeout(scanLoop, 110);
 }
@@ -1097,13 +1153,12 @@ function scanFrame(v) {
     // (Every 5th frame ZXing gets a turn too, in case the phone's reader misses a code.)
     return det.detect(v).then(function (list) {
       if (!list || !list.length) return null;
-      var cy = vh * (BAND.top + BAND.height / 2), cx = vw / 2;
-      list.sort(function (a, b) {
-        var da = Math.hypot(a.boundingBox.x + a.boundingBox.width / 2 - cx, a.boundingBox.y + a.boundingBox.height / 2 - cy);
-        var db = Math.hypot(b.boundingBox.x + b.boundingBox.width / 2 - cx, b.boundingBox.y + b.boundingBox.height / 2 - cy);
-        return da - db;
-      });
-      return list[0].rawValue || null;
+      var codes = rankCodes(list.filter(function (b) { return b.rawValue; }).map(function (b) {
+        return { text: b.rawValue, w: b.boundingBox ? b.boundingBox.width : 0, twoD: /qr|matrix|aztec|pdf/.test(b.format || '') };
+      }));
+      if (!codes.length) return null;
+      var ean = codes.filter(function (x) { return isProductCode(x.text); })[0];
+      return { code: codes[0].text, ean: ean && ean.text !== codes[0].text ? ean.text : '' };
     }).catch(function () { return null; });
   }
   if (!window.ZXing) return Promise.resolve(null);
@@ -1115,7 +1170,21 @@ function scanFrame(v) {
   bandCanvas.width = Math.round(sw * scale); bandCanvas.height = Math.round(sh * scale);
   var ctx = bandCanvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(v, sx, sy, sw, sh, 0, 0, bandCanvas.width, bandCanvas.height);
-  return Promise.resolve(zxDecode(bandCanvas));
+  var long = zxDecode(bandCanvas, 'long');
+  if (long) return Promise.resolve({ code: long, ean: SC.opts && SC.opts.wantEan ? zxDecode(bandCanvas, 'ean') || '' : '' });
+  var e = zxDecode(bandCanvas, 'ean');
+  return Promise.resolve(e ? { code: e, ean: '' } : null);
+}
+/* A frame gave a code. If it is only the small product barcode, wait 1.5 s in case the big
+   serial barcode comes into view (so staff are not given the wrong one). */
+function gotFrame(r) {
+  var now = Date.now();
+  if (r.ean) SC.ean = { text: r.ean, at: now };
+  if (isProductCode(r.code) && SC.opts && !SC.opts.eanFirst) {
+    if (!SC.eanAt || now - SC.eanAt > 4000) { SC.eanAt = now; scanMsg('Small product barcode seen. Point at the BIG barcode (the long one).', 'warn'); return; }
+    if (now - SC.eanAt < 1500) return;
+  } else SC.eanAt = 0;
+  onScanned(r.code);
 }
 function toggleTorch() {
   if (!SC.stream) return;
@@ -1151,10 +1220,12 @@ function onScanned(text) {
   SC.last = text; SC.lastAt = now;
   handleScanned(text);
 }
-function handleScanned(text) {
+function handleScanned(text, ean) {
   var opts = SC.opts; if (!opts) return;
-  if (!opts.continuous) { beep(true); closeScanner(); opts.onCode(text); return; }
-  var r = opts.onCode(text) || { kind: 'ok', text: text };
+  if (ean === undefined) ean = SC.ean && Date.now() - SC.ean.at < 3000 && SC.ean.text !== text ? SC.ean.text : '';
+  SC.ean = null;
+  if (!opts.continuous) { beep(true); closeScanner(); opts.onCode(text, ean); return; }
+  var r = opts.onCode(text, ean) || { kind: 'ok', text: text };
   beep(r.kind === 'ok');
   scanMsg(r.text, r.kind);
   if (r.kind === 'ok') SC.count++;
@@ -1174,12 +1245,14 @@ $('barcodeFile').addEventListener('change', function () {
     if (!codes.length) { scanMsg('No code found in that photo. Hold the phone closer so the barcode fills the photo, keep it sharp, or type the code.', 'bad'); beep(false); return; }
     var ai = codes.some(function (c) { return c && c.ai; });
     var items = codes.map(function (c) { return typeof c === 'string' ? { text: c } : c; }).filter(function (c) { return c.text; });
-    if (items.length === 1 && !ai) { handleScanned(items[0].text); return; }
+    if (items.length === 1 && !ai) { handleScanned(items[0].text, ''); return; }
+    var longOnes = items.filter(function (c) { return !isProductCode(c.text); });
+    if (!ai && longOnes.length === 1) { var e = items.filter(function (c) { return isProductCode(c.text); })[0]; handleScanned(longOnes[0].text, e ? e.text : ''); return; }
     var kindName = { serial: 'Serial number', model: 'Model number', ean: 'Product barcode (EAN)', other: 'Other code' };
     choose(ai ? 'AI read these codes' : 'Which code?',
       items.map(function (c) { return { v: c.text, label: c.text, sub: kindName[c.kind] || '' }; }),
       ai ? 'Read from the printed numbers. <b>Check it matches the label</b>, then tap the right one.' : 'The photo has more than one code.')
-      .then(function (c) { if (c) handleScanned(c); else scanMsg('Nothing chosen. Try again or type the code.', 'warn'); });
+      .then(function (c) { if (c) handleScanned(c, ''); else scanMsg('Nothing chosen. Try again or type the code.', 'warn'); });
   });
 });
 /* Read barcodes from a photo. iPhones have no built-in barcode reader, so we try the
@@ -1193,6 +1266,78 @@ function makeCanvas(im, max, rotate) {
   var ctx = c.getContext('2d');
   if (rotate) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
   ctx.drawImage(im, 0, 0, w, h);
+  return c;
+}
+/* Look through a photo for barcodes: several sizes, just the white sticker, strips, turned sideways.
+   Stops as soon as a long (serial) barcode is found; the small product barcode alone does not stop it. */
+var PHOTO_TRIES = [[1800], ['sticker', 0, 1400], ['sticker', 0, 900], [1280], [900], ['sticker', -6, 1200], ['sticker', 6, 1200], ['sticker', -12, 1200], ['sticker', 12, 1200],
+  [1600, true], [1280, true], [900, true], ['strip', 0], ['strip', 0.25], ['strip', 0.5], ['strip', 0.125], ['strip', 0.375]];
+function findCodesInImage(im) {
+  var all = [], i = 0, sticker;
+  var hasLong = function () { return all.some(function (t) { return !isProductCode(t); }); };
+  return new Promise(function (resolve) {
+    var next = function () {
+      if (hasLong() || i >= PHOTO_TRIES.length) return resolve(rankCodes(all.map(function (t) { return { text: t }; })).map(function (x) { return x.text; }));
+      var t = PHOTO_TRIES[i++];
+      if (t[0] === 'sticker' && sticker === undefined) sticker = stickerCrop(im);
+      var c = t[0] === 'strip' ? makeStrip(im, t[1], 0.5) : t[0] === 'sticker' ? turned(sticker, t[1], t[2]) : makeCanvas(im, t[0], !!t[1]);
+      if (!c) return next();
+      codesFromCanvas(c).then(function (codes) { codes.forEach(function (x) { if (all.indexOf(x) === -1) all.push(x); }); next(); }, next);
+    };
+    next();
+  });
+}
+/* Find the white sticker in a photo and cut it out in full detail. The dark machine body right next
+   to the sticker makes barcode readers fail, so reading only the sticker works much better. */
+function stickerCrop(im) {
+  var W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  var sw = 160, sh = Math.max(1, Math.round(H * sw / W));
+  var c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  var ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0, sw, sh);
+  var d = ctx.getImageData(0, 0, sw, sh).data, n = sw * sh, lum = new Uint8Array(n), sum = 0, i;
+  for (i = 0; i < n; i++) { lum[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; sum += lum[i]; }
+  var th = Math.max(150, Math.min(210, sum / n + 40));
+  var seen = new Uint8Array(n), best = null, stack = [];
+  for (i = 0; i < n; i++) {
+    if (seen[i] || lum[i] < th) continue;
+    var box = { x0: sw, y0: sh, x1: 0, y1: 0, size: 0, ink: 0 };
+    stack.push(i); seen[i] = 1;
+    while (stack.length) {
+      var k = stack.pop(), x = k % sw, y = (k - x) / sw;
+      box.size++; if (lum[k] < th) box.ink++; if (x < box.x0) box.x0 = x; if (x > box.x1) box.x1 = x; if (y < box.y0) box.y0 = y; if (y > box.y1) box.y1 = y;
+      // white sticker plus the black print on it: step over dark pixels up to 2 away (bars, text)
+      for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) {
+        var nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= sw || ny >= sh) continue;
+        var m = ny * sw + nx; if (seen[m]) continue;
+        if (lum[m] >= th || (Math.abs(dx) <= 2 && Math.abs(dy) <= 2 && insideWhite(nx, ny))) { seen[m] = 1; stack.push(m); }
+      }
+    }
+    // the sticker is the white area with the most printing on it (not a plain reflection)
+    if (box.size >= n * 0.02 && box.size <= n * 0.9 && (!best || box.ink > best.ink)) best = box;
+  }
+  function insideWhite(x, y) { // a dark pixel with white on both sides is print on the sticker
+    var l = 0, r = 0, u = 0, b = 0, j;
+    for (j = 1; j <= 6; j++) { if (x - j >= 0 && lum[y * sw + x - j] >= th) l = 1; if (x + j < sw && lum[y * sw + x + j] >= th) r = 1; if (y - j >= 0 && lum[(y - j) * sw + x] >= th) u = 1; if (y + j < sh && lum[(y + j) * sw + x] >= th) b = 1; }
+    return (l && r) || (u && b);
+  }
+  if (!best || best.ink < 20) return null;
+  var f = W / sw, pad = 2;
+  var x0 = Math.max(0, (best.x0 - pad) * f), y0 = Math.max(0, (best.y0 - pad) * f);
+  var x1 = Math.min(W, (best.x1 + 1 + pad) * f), y1 = Math.min(H, (best.y1 + 1 + pad) * f);
+  var s = Math.min(1, 2400 / Math.max(x1 - x0, y1 - y0));
+  var out = document.createElement('canvas'); out.width = Math.round((x1 - x0) * s); out.height = Math.round((y1 - y0) * s);
+  var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+  o.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, out.width, out.height);
+  return out;
+}
+/* The sticker, turned by a few degrees (photos taken at an angle have slanted bars) and at a set width */
+function turned(src, deg, width) {
+  if (!src) return null;
+  var s = Math.min(1, width / src.width), w = src.width * s, h = src.height * s, a = deg * Math.PI / 180;
+  var W = Math.round(Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))), H = Math.round(Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)));
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.translate(W / 2, H / 2); x.rotate(a); x.drawImage(src, -w / 2, -h / 2, w, h);
   return c;
 }
 /* A horizontal strip of the photo (from `top`, `height` = share of the photo), up to 2400 px wide */
@@ -1210,25 +1355,16 @@ function decodeFile(file) {
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
       URL.revokeObjectURL(url);
-      // whole photo at a few sizes, turned sideways, then overlapping strips in more detail
-      var tries = [[2000, false], [1280, false], [900, false], [1280, true], [2600, false], [900, true],
-        ['strip', 0], ['strip', 0.25], ['strip', 0.5], ['strip', 0.125], ['strip', 0.375]];
-      var i = 0;
-      var next = function () {
-        if (i >= tries.length) return askAi();
-        var t = tries[i++];
-        var c = t[0] === 'strip' ? makeStrip(im, t[1], 0.5) : makeCanvas(im, t[0], t[1]);
-        codesFromCanvas(c).then(function (codes) { if (codes.length) resolve(codes); else next(); });
-      };
-      var askAi = function () {
-        if (!S.settings || !S.settings.hasGeminiKey) return resolve([]);
+      var found = [];
+      findCodesInImage(im).then(function (codes) { found = codes; if (codes.some(function (t) { return !isProductCode(t); })) resolve(codes); else askAi(); });
+      var askAi = function () {   // no big barcode read: let AI read the printed text (also when only the small barcode was read)
+        if (!S.settings || !S.settings.hasGeminiKey) return resolve(found);
         scanMsg('Could not read the bars. Asking AI to read the printed numbers…', 'warn');
         var c = makeCanvas(im, 1600, false);
         call('readCodes', { base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }).then(function (d) {
           resolve((d.codes || []).map(function (x) { return { text: x.text, kind: x.kind, ai: true }; }));
-        }).catch(function (e) { scanMsg(e.message, 'bad'); resolve([]); });
+        }).catch(function (e) { scanMsg(e.message, 'bad'); resolve(found); });
       };
-      next();
     };
     im.onerror = function () { URL.revokeObjectURL(url); resolve([]); };
     im.src = url;
@@ -1240,13 +1376,13 @@ function lookupCode(code) {
   code = String(code || '').trim();
   var up = cleanCode(code);
   var parsed = parseLabelCode(code);
-  if (parsed.serial && S.bySerial[parsed.serial]) return { piece: S.bySerial[parsed.serial] };
-  if (S.bySerial[up]) return { piece: S.bySerial[up] };
+  if (parsed.serial && findSerial(parsed.serial)) return { piece: findSerial(parsed.serial) };
+  if (findSerial(up)) return { piece: findSerial(up) };
   if (S.byId[code.toUpperCase()]) return { piece: S.byId[code.toUpperCase()] };
   if (S.byBarcode[code]) return { model: S.byBarcode[code] };
   var mm = cleanModel(parsed.model || code);
   var hit = S.models.filter(function (m) { return cleanModel(m.model) === mm; })[0];
-  if (hit) return { model: mkey(hit.brand, hit.model) };
+  if (hit) return { model: pkey(hit) };
   return { unknown: parsed.serial || up };
 }
 
@@ -1283,10 +1419,13 @@ function mvAdd(code) {
    ========================================================= */
 var CK = JSON.parse(localStorage.getItem('ss_check') || 'null');
 function saveCk() { localStorage.setItem('ss_check', JSON.stringify(CK)); }
-function ckExpected() {
-  return S.pieces.filter(function (p) { return p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location); });
+function ckInScope(p) {
+  if (CK.mode === 'tally') return p.status === 'In Stock' || p.status === 'Damaged';
+  return p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location);
 }
+function ckExpected() { return S.pieces.filter(ckInScope); }
 V.check = function (p) {
+  if (!p.result && !CK && !can('check')) return '<div class="empty">Nothing to check.</div>';
   if (p.result) {
     var r = p.result;
     return '<div class="msg ' + (r.missing.length ? 'warn' : 'ok') + '"><b>Stock check saved.</b> Expected ' + r.expected + ', found ' + r.found + ', missing ' + r.missing.length + ', extra ' + r.extra.length + '.</div>' +
@@ -1311,18 +1450,19 @@ V.check = function (p) {
   var list = t === 'missing' ? missing.map(pieceRow).join('') || '<div class="empty">Nothing missing. All found!</div>'
     : t === 'found' ? found.map(pieceRow).join('') || '<div class="empty">Nothing scanned yet.</div>'
     : (CK.extra.map(function (e) {
-      var pc = S.bySerial[e.code];
+      var pc = findSerial(e.code);
       var btn = pc && (pc.status === 'In Stock' || pc.status === 'Damaged') && CK.location !== 'All' && pc.location !== CK.location && can('move')
         ? '<button class="btn ghost" style="min-height:36px;padding:4px 10px" data-act="ckMoveHere" data-v="' + esc(pc.id) + '">Move here</button>' : '';
       return '<div class="row"><div class="grow"><b class="mono">' + esc(e.code) + '</b><div class="muted small">' + esc(e.why) + '</div></div>' + btn + '</div>';
     }).join('') || '<div class="empty">No extra pieces.</div>');
-  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>' + esc(CK.location === 'All' ? 'All places' : CK.location) + '</b><span class="muted small">started ' + fmtDT(new Date(CK.started)) + '</span></div>' +
+  return (CK.mode === 'tally' ? '<div class="msg info"><b>Monthly tally ' + esc(monthName(CK.month)) + '.</b> Scan the SERIAL of every piece in ALL places (showroom, godown, damaged pieces too).</div>' : '') +
+    '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>' + esc(CK.mode === 'tally' ? 'Tally: all places' : CK.location === 'All' ? 'All places' : CK.location) + '</b><span class="muted small">started ' + fmtDT(new Date(CK.started)) + '</span></div>' +
     '<div style="font-size:26px;font-weight:750;margin:6px 0">' + found.length + ' / ' + exp.length + ' <span class="small muted" style="font-weight:600">found</span></div><div class="bar"><div style="width:' + pct + '%"></div></div></div>' +
     '<button class="btn block" style="margin-top:12px" data-act="ckScan">' + IC.scan + 'Scan pieces</button>' +
     '<form class="search" id="ckForm" style="margin-top:10px"><input id="ckIn" placeholder="Or type serial / stock ID" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">OK</button></form>' +
     '<div class="seg" style="margin-top:14px">' + [['missing', 'Not found ' + missing.length], ['found', 'Found ' + found.length], ['extra', 'Extra ' + CK.extra.length]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="ckTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
     '<div style="margin-top:12px">' + list + '</div>' +
-    '<div class="grid2" style="margin-top:16px"><button class="btn line" data-act="ckCancel">Cancel check</button><button class="btn okb" data-act="ckFinish">Finish & save</button></div>';
+    '<div class="grid2" style="margin-top:16px"><button class="btn line" data-act="ckCancel">Cancel ' + (CK.mode === 'tally' ? 'tally' : 'check') + '</button><button class="btn okb" data-act="' + (CK.mode === 'tally' ? 'tlFinish' : 'ckFinish') + '">Finish & save</button></div>';
 };
 AFTER.check = function () {
   var f = $('ckForm'); if (!f) return;
@@ -1333,9 +1473,8 @@ function ckCode(code) {
   if (r.piece) {
     var p = r.piece;
     if (CK.found[p.id]) return { kind: 'warn', text: p.serial + ' already counted' };
-    var inScope = p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location);
-    if (inScope) { CK.found[p.id] = 1; saveCk(); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
-    var why = p.status !== 'In Stock' ? 'Recorded as ' + p.status + (p.status === 'Sold' ? ' on ' + fmtD(p.soldDate) : '') : 'Recorded in ' + p.location;
+    if (ckInScope(p)) { CK.found[p.id] = 1; saveCk(); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
+    var why = (CK.mode === 'tally' ? p.status === 'Damaged' : p.status !== 'In Stock') || p.status === 'Sold' || p.status === 'Returned to Company' ? 'Recorded as ' + p.status + (p.status === 'Sold' ? ' on ' + fmtD(p.soldDate) : '') : 'Recorded in ' + p.location;
     if (!CK.extra.some(function (e) { return e.code === p.serial; })) CK.extra.push({ code: p.serial, why: why + ' (' + p.brand + ' ' + p.model + ')' });
     CK.found[p.id] = 1; saveCk();
     return { kind: 'warn', text: p.serial + ': ' + why };
@@ -1345,6 +1484,66 @@ function ckCode(code) {
   if (!CK.extra.some(function (e) { return e.code === c; })) { CK.extra.push({ code: c, why: 'Not in the system (never added?)' }); saveCk(); }
   return { kind: 'bad', text: c + ': not in the system' };
 }
+
+/* =========================================================
+   MONTHLY TALLY
+   opening + added + back from customers − sold − returned − deleted = closing (book)
+   then everyone scans serials, and the count must match the book.
+   ========================================================= */
+var TL = { month: '', data: null, loading: false };
+function monthKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function monthName(k) { if (!k) return ''; var y = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)); return MON[m - 1] + ' ' + y; }
+function tlMonths() { var d = new Date(), a = []; for (var i = 0; i < 3; i++) a.push(monthKey(new Date(d.getFullYear(), d.getMonth() - i, 1))); return a; }
+function tlLoad() {
+  TL.loading = true;
+  call('tallyBook', { month: TL.month }).then(function (d) { TL.data = d; TL.loading = false; if (cur().name === 'tally') render(); })
+    .catch(function (e) { TL.loading = false; toast(e.message, 'bad'); });
+}
+function tlTable(n) {
+  var t = n.total;
+  var line = function (sign, label, v, strong) { return '<tr' + (strong ? ' style="font-weight:700;border-top:2px solid var(--line)"' : '') + '><td>' + sign + ' ' + label + '</td><td class="r">' + v + '</td></tr>'; };
+  var cats = Object.keys(n.cats);
+  return '<div class="card"><table class="t" style="width:100%">' +
+    line('', 'Opening stock (1st ' + esc(monthName(n.month)) + ')', t.opening, true) +
+    line('+', 'Added (new stock)', t.added) +
+    (t.custReturn ? line('+', 'Came back from customers', t.custReturn) : '') +
+    line('−', 'Sold', t.sold + (t.soldValue ? ' <span class="muted small">(' + money(t.soldValue) + ')</span>' : '')) +
+    (t.rtc ? line('−', 'Returned to company', t.rtc) : '') +
+    (t.deleted ? line('−', 'Deleted', t.deleted) : '') +
+    line('=', 'Closing stock' + (n.current ? ' (today)' : ' (month end)'), t.book, true) + '</table>' +
+    (n.current ? '' : '<div class="muted small" style="margin-top:6px">After month end: ' + (t.after >= 0 ? '+' : '') + t.after + ', so the shop should have <b>' + t.now + '</b> pieces today.</div>') + '</div>' +
+    '<h3>By type</h3><table class="t"><tr><th></th><th class="r">Open</th><th class="r">+In</th><th class="r">−Sold</th><th class="r">−Out</th><th class="r">Close</th></tr>' +
+    cats.map(function (k) { var c = n.cats[k]; return '<tr><td>' + esc(catShort(k)) + '</td><td class="r">' + c.opening + '</td><td class="r">' + (c.added + c.custReturn) + '</td><td class="r">' + c.sold + '</td><td class="r">' + (c.rtc + c.deleted) + '</td><td class="r"><b>' + c.book + '</b></td></tr>'; }).join('') + '</table>';
+}
+V.tally = function (p) {
+  if (p.result) {
+    var r = p.result;
+    return '<div class="msg ' + (r.ok ? 'ok' : 'bad') + '" style="font-size:16px"><b>' + (r.ok ? '✓ Tally matched' : '✗ Tally NOT matched') + '</b><br>' +
+      'Book says <b>' + r.stockNow + '</b> pieces. Counted <b>' + r.matched + '</b> of them' + (r.extra.length ? ' + ' + r.extra.length + ' extra' : '') + '.</div>' +
+      tlTable(r) +
+      (r.missing.length ? '<h3 style="color:var(--bad)">Not found (' + r.missing.length + '): sold without entry? lost? in another place?</h3>' + r.missing.map(function (m) { return S.byId[m.id] ? pieceRow(S.byId[m.id]) : '<div class="row mono">' + esc(m.id + ' ' + m.serial) + '</div>'; }).join('') : '') +
+      (r.extra.length ? '<h3 style="color:var(--warn)">Extra (' + r.extra.length + '): physically here, but the book says sold / not added</h3><div class="card small mono">' + r.extra.map(esc).join('<br>') + '</div>' : '') +
+      '<div class="muted small" style="margin-top:10px">Saved in the Google Sheet, tab "Monthly Tally".</div>' +
+      '<button class="btn block" style="margin-top:16px" data-act="tab" data-v="home">Done</button>';
+  }
+  if (CK && CK.mode === 'tally') return '<div class="msg info">A tally for ' + esc(monthName(CK.month)) + ' is in progress on this phone.</div><button class="btn block" data-go="check" data-p="' + attr({ title: 'Monthly tally' }) + '">Continue the tally</button>';
+  if (!TL.month) TL.month = tlMonths()[0];
+  var n = TL.data && TL.data.month === TL.month ? TL.data : null;
+  var h = '<div class="seg">' + tlMonths().map(function (m) { return '<button class="' + (m === TL.month ? 'on' : '') + '" data-act="tlMonth" data-v="' + m + '">' + esc(monthName(m)) + '</button>'; }).join('') + '</div>';
+  if (!n) return h + '<div class="empty">Loading…</div>';
+  h += '<div style="margin-top:12px">' + tlTable(n) + '</div>';
+  if (CK && CK.mode !== 'tally') h += '<div class="msg warn" style="margin-top:12px">A stock check is running on this phone. Finish or cancel it first.</div>';
+  else h += '<button class="btn block okb" style="margin-top:14px" data-act="tlStart">' + IC.scan + 'Start serial count (all places)</button>' +
+    '<div class="muted small" style="margin-top:6px">Scan the serial of every piece in the shop and godown. The app tells you if the count matches the book.</div>';
+  if (n.history && n.history.length) h += '<h3>Past tallies</h3>' + n.history.map(function (x) {
+    var ok = /^Matched/.test(x.result);
+    return '<div class="row"><div class="grow"><b>' + esc(monthName(x.month)) + '</b> <span class="muted small">· ' + fmtDT(new Date(x.date)) + ' · ' + esc(x.by) + '</span>' +
+      '<div class="small">Book ' + x.book + ' · counted ' + x.physical + '</div>' + (x.missingList ? '<div class="tiny muted" style="word-break:break-word">Missing: ' + esc(x.missingList.slice(0, 200)) + '</div>' : '') + '</div>' +
+      '<span class="badge" style="background:' + (ok ? 'var(--okSoft)' : 'var(--badSoft)') + '">' + (ok ? 'Matched' : 'Not matched') + '</span></div>';
+  }).join('');
+  return h;
+};
+AFTER.tally = function (p) { if (!p.result && !(CK && CK.mode === 'tally') && !(TL.data && TL.data.month === TL.month) && !TL.loading) tlLoad(); };
 
 /* =========================================================
    LISTS (alerts)
@@ -1457,10 +1656,12 @@ V.more = function () {
   if (can('add')) h += r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
   if (can('move')) h += r('move', 'Move stock', 'Showroom ↔ godown');
   if (can('check')) h += r('check', 'Stock check', 'Scan everything, find what is missing');
+  if (can('tally')) h += r('tally', 'Monthly tally', 'Opening + added − sold = closing, checked by serial');
   h += r('list', 'Alerts', 'Only 1 left, out of stock, dead stock…');
   if (can('log')) h += r('log', 'Activity log', 'Who did what, and when');
   if (can('users')) h += r('staff', 'Staff logins', 'Add staff, roles, passwords');
   if (can('settings')) h += r('settings', 'Settings', 'Locations, dead stock days, payment types');
+  if (can('settings')) h += r('', 'Fix missing brands', 'Old pieces saved without brand get the brand of the same model', 'fixBrands');
   h += r('password', 'Change my password', '');
   h += r('', 'Log out', '', 'logout');
   h += '<div class="muted small" style="margin-top:18px">Tip: in Chrome tap ⋮ then "Add to Home screen" to open this like an app.</div>';
@@ -1575,13 +1776,15 @@ var ACT = {
   rmSerial: function (el) { F.serials.splice(Number(el.dataset.v), 1); render(); },
   addPhoto: function () { $('labelFile').click(); },
   addScan: function () {
-    openScanner({ title: 'Scan label code', hint: 'Scan the serial barcode, the QR code, or the product barcode', continuous: false,
-      onCode: function (code) { var r = addCode(code, 'smart'); toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '', 4000); render(); } });
+    openScanner({ title: 'Scan label code', hint: 'Scan the BIG barcode (serial). The model fills in by itself if known.', continuous: false,
+      wantEan: true,
+      onCode: function (code, ean) { var pre = addEan(ean); var r = addCode(code, 'smart'); r.text = pre + r.text; toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '', 4000); render(); } });
   },
   addScanSerials: function () {
-    openScanner({ title: 'Scan serials', hint: 'Scan the SERIAL barcode of each piece, one after another', continuous: true,
+    openScanner({ title: 'Scan serials', hint: 'Scan the BIG barcode (serial) of each piece, one after another', continuous: true,
       counter: function () { return F.serials.length + ' serial' + (F.serials.length === 1 ? '' : 's'); },
-      onCode: function (code) { return addCode(code, 'serial'); },
+      wantEan: true,
+      onCode: function (code, ean) { var pre = addEan(ean); var r = addCode(code, 'serial'); r.text = pre + r.text; return r; },
       onClose: function () { if (cur().name === 'add') render(); } });
   },
   saveAdd: saveAdd,
@@ -1600,7 +1803,7 @@ var ACT = {
     } });
   },
   sellScan: function () {
-    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the SERIAL barcode', continuous: false, onCode: function (code) {
+    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the BIG barcode (serial)', continuous: false, onCode: function (code) {
       var r = lookupCode(code);
       if (!r.piece) return toast('Not found: ' + (r.unknown || code) + '. Is it added to stock?', 'bad', 5000);
       if (r.piece.status !== 'In Stock') { toast(r.piece.serial + ' is ' + r.piece.status, 'bad'); return go('piece', { id: r.piece.id }); }
@@ -1654,10 +1857,33 @@ var ACT = {
       render();
     });
   },
+  tlMonth: function (el) { TL.month = el.dataset.v; TL.data = null; render(); },
+  tlStart: function () { CK = { mode: 'tally', month: TL.month, location: 'All', started: Date.now(), found: {}, extra: [], tab: 'missing' }; saveCk(); go('check', { title: 'Monthly tally' }); },
+  tlFinish: function () {
+    var miss = ckExpected().filter(function (x) { return !CK.found[x.id]; }).length;
+    ask({ title: 'Finish the tally?', text: miss ? '<b>' + miss + (miss === 1 ? ' piece was' : ' pieces were') + ' not scanned.</b> They will be reported as NOT FOUND to the owner. Finish only if you scanned everything.' : 'All pieces found.', ok: 'Finish & save', danger: !!miss }).then(function (ok) {
+      if (!ok) return;
+      var extra = CK.extra.map(function (e) { return e.code + ' (' + e.why + ')'; });
+      run(call('saveTally', { month: CK.month, found: Object.keys(CK.found), extra: extra }), 'Saving tally…').then(function (r) {
+        (r.checked || []).forEach(function (c) { if (S.byId[c.id]) S.byId[c.id].checked = new Date(c.checked); });
+        CK = null; localStorage.removeItem('ss_check'); TL.data = null;
+        NAV = [{ name: 'home', p: {} }]; go('tally', { result: r });
+      });
+    });
+  },
+  fixBrands: function () {
+    ask({ title: 'Fix missing brands?', text: 'Pieces saved without a brand (old data) get the brand of the same model number. Duplicate models in the Model Library are merged.', ok: 'Fix now' }).then(function (ok) {
+      if (!ok) return;
+      run(call('fixBrands', {}), 'Fixing…').then(function (r) {
+        toast(r.pieces + ' pieces fixed, ' + r.models + ' models merged' + (r.left ? '. ' + r.left + ' still without brand (edit them by hand)' : ''), 'ok', 6000);
+        loadData();
+      });
+    });
+  },
   ckStart: function (el) { CK = { location: el.dataset.v, started: Date.now(), found: {}, extra: [], tab: 'missing' }; saveCk(); render(); },
   ckTab: function (el) { CK.tab = el.dataset.v; saveCk(); render(); },
   ckScan: function () {
-    openScanner({ title: 'Stock check: ' + (CK.location === 'All' ? 'all places' : CK.location), hint: 'Scan the SERIAL of every piece you see', continuous: true,
+    openScanner({ title: CK.mode === 'tally' ? 'Monthly tally' : 'Stock check: ' + (CK.location === 'All' ? 'all places' : CK.location), hint: 'Scan the BIG barcode (serial) of every piece you see', continuous: true,
       counter: function () { var e = ckExpected(); return e.filter(function (x) { return CK.found[x.id]; }).length + ' / ' + e.length; },
       onCode: ckCode, onClose: function () { if (cur().name === 'check') render(); } });
   },
