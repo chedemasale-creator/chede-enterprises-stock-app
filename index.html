@@ -226,7 +226,7 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 /* Reports chart */
 .chart .big{font-size:30px;font-weight:600;letter-spacing:-.03em;margin-top:4px;font-variant-numeric:tabular-nums}
 .chart svg{display:block;width:100%;height:auto;margin-top:16px;overflow:visible}
-.chart .ax{font-family:var(--monof);font-size:9px;fill:#85858b}
+.chart .ax{font-family:var(--monof);font-size:11px;fill:#85858b}
 .chart .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) .1s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wall .scr,.wall.dark .sp,.wall.dark .ap,.stamp{opacity:1}.chart .draw{stroke-dashoffset:0}}
@@ -1108,7 +1108,7 @@ V.add = function (p) {
   var newCount = F.serials.length - dupCount;
   return '<div class="seg">' + S.categories.map(function (c) { return '<button class="' + (c === cat ? 'on' : '') + '" data-act="addCat" data-v="' + esc(c) + '">' + esc(c === 'Washing Machine' ? 'Washing M.' : c) + '</button>'; }).join('') + '</div>' +
     '<div class="grid2" style="margin-top:12px"><button class="btn" data-act="addScan">' + IC.scan + 'Scan code</button>' +
-    '<button class="btn ghost" data-act="addPhoto"' + (S.settings.hasGeminiKey ? '' : ' disabled') + '>' + IC.camera + 'Photo of label</button></div>' +
+    '<button class="btn ghost" data-act="addPhoto"' + (S.settings.hasGeminiKey ? '' : ' disabled') + '>' + IC.camera + 'Label photo</button></div>' +
     info +
     '<label class="f"><span>Brand</span></label><div class="chips">' + brands.slice(0, 8).map(function (b) { return '<button class="chip ' + (F.brand.toLowerCase() === b.toLowerCase() ? 'on' : '') + '" data-act="addBrand" data-v="' + esc(b) + '">' + esc(b) + '</button>'; }).join('') + '</div>' +
     '<input class="in ' + cls('brand') + '" id="addBrandIn" style="margin-top:8px" placeholder="' + (brands.length ? 'Other brand…' : 'Brand, e.g. Whirlpool') + '" value="' + esc(brands.some(function (b) { return b.toLowerCase() === F.brand.toLowerCase(); }) ? '' : F.brand) + '" list="dl_brands" autocomplete="off">' +
@@ -1859,7 +1859,7 @@ function salesChart() {
   for (i = 1; i <= dimL; i++) prev[i] += prev[i - 1];
   var total = cur[today], lastSame = prev[Math.min(today, dimL)];
   var top = Math.max(cur[today], prev[dimL], 1) * 1.08;
-  var W = 320, H = 150, L = 8, R = 312, T = 10, B = 128;
+  var W = 320, H = 156, L = 8, R = 312, T = 12, B = 130;
   var X = function (d, n) { return L + (R - L) * (d - 1) / Math.max(n - 1, 1); };
   var Yv = function (v) { return B - (B - T) * v / top; };
   var path = function (arr, n, upto) { var s = ''; for (var d = 1; d <= upto; d++) s += (d === 1 ? 'M' : 'L') + X(d, n).toFixed(1) + ' ' + Yv(arr[d]).toFixed(1); return s; };
