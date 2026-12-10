@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
 <title>Showroom Stock</title>
-<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script defer src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <style>
 /* Showroom Stock: dark showroom theme. One graphite ramp, one amber price-tag accent. */
 :root{
@@ -160,6 +160,8 @@ nav.bottom .scanbtn svg{width:26px;height:26px}
 .spin{width:36px;height:36px;border:3px solid var(--raised2);border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:90;max-width:92%;width:max-content;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:var(--rc);font-size:15px;font-weight:500;box-shadow:0 12px 32px -8px rgba(0,0,0,.6)}
+#sync{position:fixed;left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));z-index:25;width:max-content;max-width:92%;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 14px;border-radius:99px;font:inherit;font-size:13px}
+#sync.hidden{display:none}
 #toast.bad{background:#d9474d;color:#fff} #toast.ok{background:#2f9e6a;color:#fff}
 
 /* Login */
@@ -247,6 +249,7 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 </div>
 <div id="dlgWrap" class="hidden"><div id="dlg"></div></div>
 <div id="busy" class="hidden"><div class="spin"></div><div id="busyText">Loading…</div></div>
+<button id="sync" class="hidden" data-act="syncRetry"></button>
 <div id="toast" class="hidden"></div>
 <input id="labelFile" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="barcodeFile" type="file" accept="image/*" capture="environment" class="hidden">
@@ -314,7 +317,7 @@ var IC = {
 
 /* ---------------- state ---------------- */
 var S = { token: localStorage.getItem('ss_token') || '', me: null, settings: null, pieces: [], models: [], staff: [], categories: ['TV', 'Fridge', 'Washing Machine'],
-  byId: {}, bySerial: {}, modelMap: {}, byBarcode: {}, groups: {}, loadedAt: 0 };
+  byId: {}, bySerial: {}, modelMap: {}, byBarcode: {}, groups: {}, loadedAt: 0, writes: 0, raw: null, sig: '', changed: true };
 var NAV = [];                 // screen stack
 var LEARN = ['size', 'type', 'variant', 'star', 'colour', 'mrp', 'country', 'other'];
 var DATE_KEYS = ['added', 'updated', 'checked', 'soldDate'];
@@ -333,14 +336,22 @@ function fieldLabel(cat, f) {
 }
 
 /* ---------------- server calls ---------------- */
+/* S.writes counts saves: a stock list that was asked for before a save must not overwrite that save */
+var READ_ONLY = /^(getData|login|logout|readLabel|readCodes|getLog|listUsers|tallyBook|check(Live|Start|Push|Cancel))$/;
 function call(fn, args) {
+  var p = send(fn, args);
+  if (!READ_ONLY.test(fn)) { var bump = function () { S.writes++; }; bump(); p.then(bump, bump); }
+  return p;
+}
+function send(fn, args) {
+  var tok = S.token;
   return new Promise(function (resolve, reject) {
-    var req = JSON.stringify({ fn: fn, args: args || {}, token: S.token });
+    var req = JSON.stringify({ fn: fn, args: args || {}, token: tok });
     function handle(text) {
       var o;
       try { o = JSON.parse(text); } catch (e) { return reject(new Error('The server gave an unclear reply. Try again.')); }
       if (o.ok) return resolve(o.data);
-      if (o.login) { logoutLocal(o.error); }
+      if (o.login && tok === S.token) { logoutLocal(o.error); } // an old answer must not log out a new login
       reject(new Error(o.error || 'Something went wrong.'));
     }
     if (window.google && google.script && google.script.run) {
@@ -381,7 +392,44 @@ function applyData(d) {
   S.pieces = d.inv.rows.map(rowToPiece);
   S.models = d.models.rows.map(rowToModel);
   S.loadedAt = Date.now();
-  rebuild();
+  var sig = JSON.stringify([d.me, d.settings, d.inv, d.models, S.staff]);
+  S.changed = sig !== S.sig; S.sig = sig;
+  S.raw = { inv: d.inv, models: d.models };
+  rebuild(); saveCache();
+}
+/* ---------------- saved copy: the app opens with the last stock list at once, then updates it ----------------
+   Removed on log out, and ignored after 7 days. Very long lists are not kept, so the phone's storage
+   always has room for the scans of a running stock check. */
+var CACHE_KEY = 'ss_data', CACHE_DAYS = 7, CACHE_MAX = 1500000, cacheT = null;
+function saveCache() {
+  clearTimeout(cacheT);
+  cacheT = setTimeout(function () {
+    if (!S.me || !S.raw) return;
+    try {
+      var s = JSON.stringify({ at: S.loadedAt, me: S.me, settings: S.settings, staff: S.staff, categories: S.categories, inv: S.raw.inv, models: S.raw.models });
+      if (s.length > CACHE_MAX) clearCache(); else localStorage.setItem(CACHE_KEY, s);
+    } catch (e) { clearCache(); }
+  }, 50);
+}
+function clearCache() { clearTimeout(cacheT); try { localStorage.removeItem(CACHE_KEY); } catch (e) {} }
+function openCache() {
+  try {
+    var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (!c || !(Date.now() - c.at < CACHE_DAYS * 864e5)) { clearCache(); return false; }
+    applyData(c); S.loadedAt = c.at;
+    return true;
+  } catch (e) { clearCache(); S.me = null; return false; }
+}
+function rawPut(t, row, same) {
+  if (!t) return;
+  for (var i = 0; i < t.rows.length; i++) if (same(t.rows[i])) { t.rows[i] = row; return; }
+  t.rows.push(row);
+}
+function setChecked(list) {
+  var at = S.invKeys.indexOf('checked'), by = {};
+  (list || []).forEach(function (c) { by[c.id] = c.checked; if (S.byId[c.id]) S.byId[c.id].checked = new Date(c.checked); });
+  if (S.raw) S.raw.inv.rows.forEach(function (r) { if (by[r[0]]) r[at] = by[r[0]]; });
+  saveCache();
 }
 function rowToPiece(r) {
   var p = {};
@@ -403,15 +451,18 @@ function upsertPieces(rows) {
     var p = rowToPiece(r);
     var i = S.pieces.findIndex(function (x) { return x.id === p.id; });
     if (i === -1) S.pieces.push(p); else S.pieces[i] = p;
+    rawPut(S.raw && S.raw.inv, r, function (x) { return String(x[0]) === p.id; });
   });
-  rebuild();
+  rebuild(); saveCache();
 }
 function upsertModel(row) {
   if (!row) return;
   var m = rowToModel(row);
   var i = S.models.findIndex(function (x) { return mkey(x.brand, x.model) === mkey(m.brand, m.model); });
   if (i === -1) S.models.push(m); else S.models[i] = m;
-  rebuild();
+  var ib = S.modKeys.indexOf('brand'), im = S.modKeys.indexOf('model');
+  rawPut(S.raw && S.raw.models, row, function (x) { return mkey(x[ib], x[im]) === mkey(m.brand, m.model); });
+  rebuild(); saveCache();
 }
 /* A piece or model saved WITHOUT a brand (e.g. old TV data) is counted under the brand
    that model number belongs to, so "55P7 PRO" and "Haier 55P7 PRO" are one model. */
@@ -448,12 +499,49 @@ function rebuild() {
   });
 }
 function loadData(silent) {
-  var pr = call('getData');
+  var pr = fetchData();
   if (!silent) pr = run(pr, 'Loading stock…');
-  return pr.then(function (d) { applyData(d); render(); });
+  return pr.then(function (d) {
+    if (!d) return;
+    syncNote(''); ckRecheck();
+    if ((!silent || S.changed || cur().name === 'check') && !isTyping()) render(); // nothing new: leave the screen alone
+  });
+}
+/* Get the stock list. If something was saved meanwhile, that answer is already old: ask again. */
+function fetchData(tries) {
+  var w = S.writes, tok = S.token;
+  return call('getData').then(function (d) {
+    if (!S.token) return null; // logged out meanwhile
+    if (S.writes !== w || S.token !== tok) return (tries || 0) < 3 ? fetchData((tries || 0) + 1) : null;
+    applyData(d);
+    return d;
+  });
+}
+/* Update behind the screen, with a small note instead of a blocked screen */
+var bgBusy = false;
+function bgRefresh() {
+  if (bgBusy) return;
+  bgBusy = true; syncNote('Updating…');
+  loadData(true).then(function () { bgBusy = false; syncNote(''); }, function () {
+    bgBusy = false;
+    if (S.me) syncNote('Stock from ' + fmtDT(new Date(S.loadedAt)) + ' · Tap to update'); else syncNote('');
+  });
+}
+function syncNote(t) { var el = $('sync'); el.textContent = t; el.classList.toggle('hidden', !t); }
+/* Someone is filling in a form: new data is loaded, but the screen is not redrawn (that would empty the form) */
+var FORM_SCREENS = ['sell', 'edit', 'modelEdit', 'add', 'staffEdit', 'settings', 'password'];
+function isTyping() {
+  if (FORM_SCREENS.indexOf(cur().name) !== -1) return true;
+  var el = document.activeElement;
+  return !!(el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && $('app').contains(el) && el.value);
+}
+/* Did the user change this field since the form was opened? */
+function fieldChanged(el) {
+  if (el.tagName === 'SELECT') return [].some.call(el.options, function (o) { return o.selected !== o.defaultSelected; });
+  return el.value.trim() !== el.defaultValue.trim();
 }
 function logoutLocal(reason) {
-  S.token = ''; S.me = null; localStorage.removeItem('ss_token');
+  S.token = ''; S.me = null; S.raw = null; S.sig = ''; localStorage.removeItem('ss_token'); clearCache(); syncNote('');
   NAV = [{ name: 'login', p: { reason: reason } }];
   render();
 }
@@ -802,7 +890,7 @@ V.modelEdit = function (p) {
     fields.map(function (f) { return inputField('me_' + f, fieldLabel(cat, f), m[f], f); }).join('') +
     '<label class="f"><span>Minimum stock (alert when below this, 0 = off)</span><input class="in" id="me_minQty" type="number" inputmode="numeric" min="0" value="' + esc(m.minQty) + '"></label>' +
     '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="me_disc" ' + (yes(m.discontinued) ? 'checked' : '') + ' style="width:22px;height:22px"> <span style="margin:0">Discontinued (hide from "Out of stock")</span></label>' +
-    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="me_apply" style="width:22px;height:22px"> <span style="margin:0">Also change the ' + g.stock.length + ' pieces in stock (e.g. new MRP)</span></label>' +
+    '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="me_apply" style="width:22px;height:22px"> <span style="margin:0">Also change the ' + g.stock.length + ' pieces in stock (only what you change here, e.g. new MRP)</span></label>' +
     '<button class="btn block" style="margin-top:18px" data-act="saveModel" data-v="' + esc(p.key) + '">Save</button>';
 };
 function inputField(id, label, value, f, extraClass) {
@@ -879,7 +967,9 @@ function pieceAction(fn) {
     if (fn === 'customerReturn') args.damaged = extra === 'dmg';
     run(call(fn, args), 'Saving…', A.done).then(function (d) {
       if (fn === 'deletePiece') {
-        S.pieces = S.pieces.filter(function (x) { return x.id !== id; }); rebuild(); back();
+        S.pieces = S.pieces.filter(function (x) { return x.id !== id; });
+        if (S.raw) S.raw.inv.rows = S.raw.inv.rows.filter(function (r) { return String(r[0]) !== id; });
+        rebuild(); saveCache(); back();
       } else { upsertPieces([d.piece]); render(); }
     });
   });
@@ -955,10 +1045,10 @@ V.edit = function (p) {
     '<button class="btn block" style="margin-top:16px" data-act="saveEdit" data-v="' + esc(x.id) + '">Save changes</button>';
 };
 function saveEdit(id) {
-  var x = S.byId[id]; var fields = {};
+  var fields = {};
   document.querySelectorAll('[id^="ed_"]').forEach(function (el) {
     var k = el.id.slice(3); var v = el.value.trim();
-    if (String(x[k] === undefined ? '' : x[k]) !== v) fields[k] = v;
+    if (fieldChanged(el)) fields[k] = v;
   });
   if (!Object.keys(fields).length) { toast('Nothing changed'); back(); return; }
   run(call('editPiece', { id: id, fields: fields }), 'Saving…', 'Saved ✓').then(function (d) {
@@ -1013,6 +1103,11 @@ function applyModel() {
   });
   F.info = 'model';
   return true;
+}
+/* The scanned product barcode belongs to another model (the model was changed after scanning): forget it */
+function dropWrongBarcode() {
+  var k = F.barcode && F.model && S.byBarcode[F.barcode];
+  if (k && k !== pkey({ brand: F.brand, model: F.model })) F.barcode = '';
 }
 function isEan(code) {
   if (!/^\d{13}$/.test(code)) return false;
@@ -1084,6 +1179,7 @@ function addSerial(s) {
 
 V.add = function (p) {
   if (!F || p.fresh) { newForm(p.keep); delete p.fresh; delete p.keep; }
+  dropWrongBarcode();
   var cat = F.category, C = CAT[cat];
   var brands = brandsFor(cat);
   var models = S.models.filter(function (m) { return m.category === cat && (!F.brand || m.brand.toLowerCase() === F.brand.toLowerCase()); });
@@ -1141,6 +1237,7 @@ AFTER.add = function () {
   };
 };
 function saveAdd() {
+  dropWrongBarcode();
   var miss = [];
   if (!F.brand) miss.push('brand');
   if (!F.model) miss.push('model number');
@@ -1628,6 +1725,7 @@ function ckExpected() { return S.pieces.filter(ckInScope); }
 /* Shared stock check: every phone scans into the same check, kept in the Google Sheet.
    Scans wait in CK.pend until the server has them, so a weak signal loses nothing. */
 var CKLIVE = null, ckBusy = false, ckTimer = null;
+var ckLast = 0, ckActive = 0; // last time we asked the server, last time anyone scanned something
 function ckFromState(st) {
   var a = st.active, old = CK && CK.shared ? CK : null;
   CK = { shared: true, location: a.location, cat: a.category, started: Date.parse(a.started) || Date.now(), startedBy: a.by,
@@ -1635,6 +1733,7 @@ function ckFromState(st) {
   (st.found || []).forEach(function (id) { CK.found[id] = 1; });
   CK.extra = (st.extra || []).map(function (e) { return { code: e.code, why: e.why, by: e.by }; });
   CK.pend.found.forEach(function (id) { CK.found[id] = 1; });
+  CK.extra = CK.extra.filter(function (e) { return (CK.pend.drop || []).indexOf(e.code) === -1; });
   CK.pend.extra.forEach(function (e) { if (!CK.extra.some(function (x) { return x.code === e.code; })) CK.extra.push(e); });
   saveCk();
 }
@@ -1647,32 +1746,85 @@ function ckApply(st) {
   var before = CK ? Object.keys(CK.found).length + '/' + CK.extra.length : '';
   ckFromState(st);
   var after = Object.keys(CK.found).length + '/' + CK.extra.length;
+  if (before !== after) ckActive = Date.now();
   if (SC.opts && SC.opts.counter) $('scanCount').textContent = SC.opts.counter();
-  if (cur().name === 'check' && before !== after && document.activeElement !== $('ckIn')) render();
+  if (cur().name === 'check' && before !== after && !isTyping()) render();
+  // another phone counted a piece this phone does not know yet, or that was moved here: get the new stock list
+  var fresh = Object.keys(CK.found).filter(function (id) {
+    var p = S.byId[id];
+    return !ckAsked[id] && (!p || (!ckInScope(p) && !CK.extra.some(function (e) { return findSerial(e.code) === p; })));
+  });
+  if (fresh.length) { fresh.forEach(function (id) { ckAsked[id] = 1; }); ckNeedData(); }
 }
+/* Load the stock list again during a check, at most once every 10 seconds */
+var ckAsked = {}, ckDataTimer = null, ckDataAt = 0;
+function ckNeedData() {
+  if (ckDataTimer) return;
+  ckDataTimer = setTimeout(function () {
+    fetchData().then(function (d) {
+      ckDataTimer = null; ckDataAt = Date.now();
+      if (!d) return;
+      ckRecheck();
+      if (SC.opts && SC.opts.counter) $('scanCount').textContent = SC.opts.counter();
+      if (cur().name === 'check' && !isTyping()) render();
+    }, function () { ckDataTimer = null; ckDataAt = Date.now(); });
+  }, Math.max(200, ckDataAt + 10000 - Date.now()));
+}
+/* New stock list: an "extra" that is now in this stock (just added or moved here) becomes found */
+function ckRecheck() {
+  if (!CK) return;
+  var fixed = [];
+  CK.extra.slice().forEach(function (e) {
+    var p = findSerial(e.code);
+    if (!p) return;
+    if (ckInScope(p)) { ckFound(p); fixed.push(p.serial); }
+    else if (/^Not in the system/.test(e.why)) { ckDropExtra(p); ckCode(p.serial); } // it exists now, but sold / in another place: say so
+  });
+  if (fixed.length) {
+    var t = fixed.length === 1 ? fixed[0] + ' is in the stock list now: counted' : fixed.length + ' extra pieces are in the stock list now: counted';
+    if (SC.opts) scanMsg(t, 'ok'); else toast(t, 'ok', 4000);
+  }
+}
+function ckDropExtra(p) {
+  CK.extra = CK.extra.filter(function (e) {
+    if (e.code !== p.serial && findSerial(e.code) !== p) return true;
+    if (CK.shared) {
+      CK.pend.extra = CK.pend.extra.filter(function (x) { return x.code !== e.code; });
+      CK.pend.drop = (CK.pend.drop || []).concat(e.code);
+    }
+    return false;
+  });
+}
+function ckFound(p) { ckDropExtra(p); CK.found[p.id] = 1; saveCk(); ckQueue(p.id); }
 function ckQueue(foundId, extra) {
   if (!CK || !CK.shared) return;
   if (foundId) CK.pend.found.push(foundId);
   if (extra) CK.pend.extra.push(extra);
-  saveCk();
+  saveCk(); ckActive = Date.now();
   clearTimeout(ckTimer); ckTimer = setTimeout(ckSync, 800);
 }
 function ckSync() {
-  if (ckBusy || !CK || !CK.shared || !S.me) return;
-  ckBusy = true;
-  var f = CK.pend.found.slice(), x = CK.pend.extra.slice();
-  call(f.length || x.length ? 'checkPush' : 'checkLive', { found: f, extra: x }).then(function (st) {
+  if (ckBusy || !CK || !CK.shared || !S.me) return Promise.resolve();
+  ckBusy = true; ckLast = Date.now();
+  var f = CK.pend.found.slice(), x = CK.pend.extra.slice(), dr = (CK.pend.drop || []).slice();
+  return call(f.length || x.length || dr.length ? 'checkPush' : 'checkLive', { found: f, extra: x, drop: dr }).then(function (st) {
     ckBusy = false;
     if (CK && CK.pend) {
       CK.pend.found = CK.pend.found.filter(function (id) { return f.indexOf(id) === -1; });
-      CK.pend.extra = CK.pend.extra.filter(function (e) { return !x.some(function (y) { return y.code === e.code; }); });
+      CK.pend.extra = CK.pend.extra.filter(function (e) { return x.indexOf(e) === -1; });
+      CK.pend.drop = (CK.pend.drop || []).slice(dr.length);
     }
     ckApply(st);
   }, function () { ckBusy = false; });
 }
 setInterval(function () {
-  if (CK && CK.shared && document.visibilityState === 'visible' && (cur().name === 'check' || SC.opts)) ckSync();
+  if (CK && CK.shared && document.visibilityState === 'visible' && (cur().name === 'check' || SC.opts) && Date.now() - ckLast >= ckGap()) ckSync();
 }, 4000);
+/* Own scans go out right away. Scans of others: ask every 8 seconds while people are scanning, every 20 when it is quiet. */
+function ckGap() {
+  if (CK.pend && (CK.pend.found.length || CK.pend.extra.length || (CK.pend.drop || []).length)) return 0; // not sent yet (weak signal)
+  return (Date.now() - ckActive < 60000 ? 8000 : 20000) - 500;
+}
 function ckLoadLive() {
   if (ckBusy) return;
   ckBusy = true;
@@ -1684,7 +1836,7 @@ V.check = function (p) {
   if (p.result) {
     var r = p.result;
     return '<div class="msg ' + (r.missing.length ? 'warn' : 'ok') + '"><b>Stock check saved.</b> Expected ' + r.expected + ', found ' + r.found + ', missing ' + r.missing.length + ', extra ' + r.extra.length + '.</div>' +
-      (r.missing.length ? '<h3>Missing (' + r.missing.length + '): find these or report them</h3>' + r.missing.map(function (m) { return S.byId[m.id] ? pieceRow(S.byId[m.id]) : ''; }).join('') : '') +
+      (r.missing.length ? '<h3>Missing (' + r.missing.length + '): find these or report them</h3>' + r.missing.map(function (m) { return S.byId[m.id] ? pieceRow(S.byId[m.id]) : '<div class="row mono">' + esc(m.id + ' ' + m.serial) + '</div>'; }).join('') : '') +
       (r.extra.length ? '<h3>Extra codes scanned</h3><div class="card small mono">' + r.extra.map(esc).join('<br>') + '</div>' : '') +
       '<button class="btn block" style="margin-top:16px" data-act="tab" data-v="home">Done</button>';
   }
@@ -1725,10 +1877,11 @@ V.check = function (p) {
 function ckWho() {
   if (!CK.shared) return '';
   var n = {}, me = String(S.me.name);
-  Object.keys(CK.found).forEach(function (id) { var b = (CK.foundBy && CK.foundBy[id]) || me; n[b] = (n[b] || 0) + 1; });
+  // only pieces that belong to this check, so the names add up to the big "found" number (the rest is under Extra)
+  ckExpected().forEach(function (p) { var id = p.id; if (!CK.found[id]) return; var b = (CK.foundBy && CK.foundBy[id]) || me; n[b] = (n[b] || 0) + 1; });
   var who = Object.keys(n).map(function (k) { return esc(k.split(' ')[0]) + ' ' + n[k]; }).join(' · ');
-  var wait = CK.pend ? CK.pend.found.length + CK.pend.extra.length : 0;
-  return '<div class="muted small" style="margin-top:8px">Shared check · started by ' + esc(CK.startedBy || '') + (who ? '<br>Scanned: ' + who : '') + (wait ? '<br><span style="color:var(--warn)">' + wait + ' scans waiting to send</span>' : '') + '</div>';
+  var wait = CK.pend ? CK.pend.found.length + CK.pend.extra.length + (CK.pend.drop || []).length : 0;
+  return '<div class="muted small" style="margin-top:8px">Shared check · started by ' + esc(CK.startedBy || '') + (who ? '<br>Found by: ' + who : '') + (wait ? '<br><span style="color:var(--warn)">' + wait + ' scans waiting to send</span>' : '') + '</div>';
 }
 AFTER.check = function () {
   var f = $('ckForm'); if (!f) return;
@@ -1739,7 +1892,7 @@ function ckCode(code) {
   if (r.piece) {
     var p = r.piece;
     if (CK.found[p.id]) return { kind: 'warn', text: p.serial + ' already counted' };
-    if (ckInScope(p)) { CK.found[p.id] = 1; saveCk(); ckQueue(p.id); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
+    if (ckInScope(p)) { ckFound(p); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
     if (CK.mode !== 'tally' && ckCat() && p.category !== ckCat()) {
       var wt = 'Saved as ' + p.category + ' in the app. If it is really a ' + ckCat() + ', fix its product type';
       if (!CK.extra.some(function (e) { return e.code === p.serial; })) { var ex1 = { code: p.serial, why: wt + ' (' + p.brand + ' ' + p.model + ')' }; CK.extra.push(ex1); ckQueue(null, ex1); }
@@ -1754,6 +1907,7 @@ function ckCode(code) {
   var c = r.unknown || cleanCode(code);
   if (isEan(c)) return { kind: 'warn', text: 'That is the product barcode, scan the SERIAL' };
   if (!CK.extra.some(function (e) { return e.code === c; })) { var ex3 = { code: c, why: 'Not in the system (never added?)' }; CK.extra.push(ex3); saveCk(); ckQueue(null, ex3); }
+  ckNeedData(); // maybe it was added on another phone a moment ago
   return { kind: 'bad', text: c + ': not in the system' };
 }
 
@@ -1768,7 +1922,7 @@ function monthName(k) { if (!k) return ''; var y = Number(k.slice(0, 4)), m = Nu
 function tlMonths() { var d = new Date(), a = []; for (var i = 0; i < 3; i++) a.push(monthKey(new Date(d.getFullYear(), d.getMonth() - i, 1))); return a; }
 function tlLoad() {
   TL.loading = true;
-  call('tallyBook', { month: TL.month }).then(function (d) { TL.data = d; TL.loading = false; if (cur().name === 'tally') render(); })
+  call('tallyBook', { month: TL.month }).then(function (d) { TL.data = d; TL.at = Date.now(); TL.loading = false; if (cur().name === 'tally') render(); })
     .catch(function (e) { TL.loading = false; toast(e.message, 'bad'); });
 }
 function tlTable(n) {
@@ -1779,7 +1933,7 @@ function tlTable(n) {
     line('', 'Opening stock (1st ' + esc(monthName(n.month)) + ')', t.opening, true) +
     line('+', 'Added (new stock)', t.added) +
     (t.custReturn ? line('+', 'Came back from customers', t.custReturn) : '') +
-    line('−', 'Sold', t.sold + (t.soldValue ? ' <span class="muted small">(' + money(t.soldValue) + ')</span>' : '')) +
+    line('−', 'Sold', t.sold + (t.soldValue ? ' <span class="muted small">(' + money(t.soldValue) + (t.custReturn ? ' after returns' : '') + ')</span>' : '')) +
     (t.rtc ? line('−', 'Returned to company', t.rtc) : '') +
     (t.deleted ? line('−', 'Deleted', t.deleted) : '') +
     line('=', 'Closing stock' + (n.current ? ' (today)' : ' (month end)'), t.book, true) + '</table>' +
@@ -1815,7 +1969,7 @@ V.tally = function (p) {
   }).join('');
   return h;
 };
-AFTER.tally = function (p) { if (!p.result && !(CK && CK.mode === 'tally') && !(TL.data && TL.data.month === TL.month) && !TL.loading) tlLoad(); };
+AFTER.tally = function (p) { if (!p.result && !(CK && CK.mode === 'tally') && !(TL.data && TL.data.month === TL.month && Date.now() - TL.at < 5000) && !TL.loading) tlLoad(); }; // older than 5 seconds: load the latest numbers
 
 /* =========================================================
    LISTS (alerts)
@@ -2034,7 +2188,7 @@ V.settings = function () {
 function saveSettings() {
   var sp = function (v) { return v.split(',').map(function (x) { return x.trim(); }).filter(String); };
   var a = { shopName: $('se_shop').value, locations: sp($('se_loc').value), deadDays: Number($('se_dead').value), staleDays: Number($('se_stale').value), paymentTypes: sp($('se_pay').value), savePhotos: $('se_photo').checked };
-  run(call('saveSettings', { settings: a }), 'Saving…', 'Settings saved ✓').then(function (s) { S.settings = s; back(); });
+  run(call('saveSettings', { settings: a }), 'Saving…', 'Settings saved ✓').then(function (s) { S.settings = s; saveCache(); back(); });
 }
 
 var LOGDATA = null, LOGQ = '';
@@ -2072,12 +2226,13 @@ V.password = function () {
 var ACT = {
   back: back,
   tab: function (el) { tab(el.dataset.v); },
+  syncRetry: function () { bgRefresh(); },
   refresh: function () { STAFF = null; LOGDATA = null; loadData().then(function () { toast('Updated', 'ok'); }); },
   dlgCancel: function () { closeDlg(null); },
   dlgOk: dlgOk,
   dlgPick: function (el) { closeDlg(el.dataset.v); },
   openStock: function (el) { ST.status = 'In Stock'; ST.loc = 'All'; tab('stock', { cat: el.dataset.v }); },
-  openSearch: function () { ST.cat = 'All'; ST.status = 'All'; tab('stock', { focus: 1, reset: 1 }); },
+  openSearch: function () { ST.cat = 'All'; ST.status = 'All'; ST.loc = 'All'; tab('stock', { focus: 1, reset: 1 }); },
   stCat: function (el) { ST.cat = el.dataset.v; render(); },
   todayReport: function () { if (can('reports')) { RP.tab = 'day'; RP.date = isoDay(new Date()); tab('reports'); } },
   listKind: function (el) { go('list', { kind: el.dataset.v }, true); },
@@ -2117,7 +2272,7 @@ var ACT = {
       opts.push({ v: 'search', label: 'Search for it', sub: '' });
       choose('Not found', opts, '<span class="mono">' + esc(r.unknown) + '</span> is not in the system.').then(function (c) {
         if (c === 'add') { newForm(); go('add', {}); var res = addCode(code, 'smart'); toast(res.text); render(); }
-        else if (c === 'search') { ST.q = r.unknown; ST.status = 'All'; ST.cat = 'All'; tab('stock'); }
+        else if (c === 'search') { ST.q = r.unknown; ST.status = 'All'; ST.cat = 'All'; ST.loc = 'All'; tab('stock'); }
       });
     } });
   },
@@ -2150,7 +2305,7 @@ var ACT = {
     document.querySelectorAll('[id^="me_"]').forEach(function (i) {
       var k = i.id.slice(3);
       if (k === 'disc' || k === 'apply') return;
-      fields[k] = i.value.trim();
+      if (fieldChanged(i)) fields[k] = i.value.trim();
     });
     fields.discontinued = $('me_disc').checked;
     run(call('saveModel', { brand: m.brand, model: m.model, fields: fields, applyToStock: $('me_apply').checked }), 'Saving…', 'Saved ✓').then(function (d) {
@@ -2184,7 +2339,7 @@ var ACT = {
       if (!ok) return;
       var extra = CK.extra.map(function (e) { return e.code + ' (' + e.why + ')'; });
       run(call('saveTally', { month: CK.month, found: Object.keys(CK.found), extra: extra }), 'Saving tally…').then(function (r) {
-        (r.checked || []).forEach(function (c) { if (S.byId[c.id]) S.byId[c.id].checked = new Date(c.checked); });
+        setChecked(r.checked);
         CK = null; localStorage.removeItem('ss_check'); TL.data = null;
         NAV = [{ name: 'home', p: {} }]; go('tally', { result: r });
       });
@@ -2219,7 +2374,7 @@ var ACT = {
     run(call('movePieces', { ids: [id], location: CK.location }), 'Moving…', 'Moved to ' + CK.location).then(function (d) {
       upsertPieces(d.pieces);
       var p = S.byId[id];
-      CK.extra = CK.extra.filter(function (e) { return e.code !== p.serial; }); CK.found[id] = 1; saveCk(); ckQueue(id); render();
+      ckFound(p); render();
     });
   },
   ckCancel: function () {
@@ -2231,6 +2386,11 @@ var ACT = {
     });
   },
   ckFinish: function () {
+    if (!CK.shared) return ACT.ckFinishNow();
+    busy(true, 'Getting the latest scans…'); // so the missing number is right
+    ckSync().then(function () { busy(false); if (CK) ACT.ckFinishNow(); });
+  },
+  ckFinishNow: function () {
     var exp = ckExpected();
     var miss = exp.filter(function (x) { return !CK.found[x.id]; }).length;
     ask({ title: 'Finish stock check?', text: (miss ? '<b>' + miss + ' pieces were not found.</b> They will be listed as missing. Finish only if you scanned everything.' : 'All pieces found.') + (CK.shared ? '<br><br>This finishes the check for <b>everyone</b>. Make sure the others are done scanning.' : ''), ok: 'Finish & save' }).then(function (ok) {
@@ -2238,7 +2398,7 @@ var ACT = {
       var foundIds = Object.keys(CK.found);
       var extra = CK.extra.map(function (e) { return e.code + ' (' + e.why + ')'; });
       run(call('finishCheck', { location: CK.location, category: ckCat() || 'All', found: foundIds, extra: extra }), 'Saving check…').then(function (r) {
-        (r.checked || []).forEach(function (c) { if (S.byId[c.id]) S.byId[c.id].checked = new Date(c.checked); });
+        setChecked(r.checked);
         CK = null; CKLIVE = null; localStorage.removeItem('ss_check');
         go('check', { result: r }, true);
       });
@@ -2259,7 +2419,7 @@ var ACT = {
   logout: function () {
     ask({ title: 'Log out?', ok: 'Log out' }).then(function (ok) {
       if (!ok) return;
-      call('logout').catch(function () {}).then(function () { logoutLocal(); });
+      call('logout').catch(function () {}); logoutLocal();
     });
   },
   scanClose: function () { closeScanner(); },
@@ -2285,9 +2445,8 @@ document.addEventListener('click', function (e) {
 
 /* refresh data when the app comes back to the screen */
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'visible' && S.me && Date.now() - S.loadedAt > 120000 && $('scanWrap').classList.contains('hidden')) {
-    loadData(true).catch(function () {});
-  }
+  if (document.visibilityState === 'visible' && S.me && Date.now() - S.loadedAt > 120000 && $('scanWrap').classList.contains('hidden')) bgRefresh();
+  if (document.visibilityState === 'visible') ckLast = 0; // a running stock check catches up at once
 });
 
 /* ---------- start ---------- */
@@ -2295,8 +2454,9 @@ document.addEventListener('visibilitychange', function () {
   history.replaceState({ d: 0 }, '');
   if (!S.token) { NAV = [{ name: 'login', p: {} }]; render(); return; }
   NAV = [{ name: 'home', p: {} }];
+  if (openCache()) { render(); bgRefresh(); return; }
   busy(true, 'Loading stock…');
-  call('getData').then(function (d) { busy(false); applyData(d); render(); })
+  fetchData().then(function () { busy(false); render(); })
     .catch(function (e) { busy(false); if (S.me === null && S.token) { NAV = [{ name: 'login', p: { reason: e.message } }]; render(); } });
 })();
 </script>
