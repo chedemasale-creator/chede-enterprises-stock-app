@@ -368,6 +368,36 @@ function send(fn, args) {
   });
 }
 
+/* Ask the AI to read a photo. Google's free AI sometimes takes 20+ seconds or says "busy", so if there is no
+   answer after a few seconds the same photo is asked again next to the first one. The first good answer wins.
+   The third lane (after 8 s) goes to the backup AI (Groq) when the owner has set a Groq key. */
+var AI_LANES = [0, 4000, 8000], AI_GIVE_UP = 45000;
+function aiSlowNote(s) {
+  if (s <= 5) return '';
+  return (S.settings && S.settings.hasGroqKey && s >= 8) ? ' (Google is busy, trying backup…)' : ' (Google is slow, asking again)';
+}
+function askAI(fn, args) {
+  return new Promise(function (resolve, reject) {
+    var started = 0, open = 0, done = false, timers = [], lastErr = null;
+    var finish = function (f, v) { if (done) return; done = true; timers.forEach(clearTimeout); f(v); };
+    var start = function (lane) {
+      if (done || started > lane) return; // already started early
+      started = lane + 1; open++;
+      var a = {}; Object.keys(args).forEach(function (k) { a[k] = args[k]; }); a.lane = lane;
+      call(fn, a).then(function (d) { finish(resolve, d); }, function (e) {
+        open--; lastErr = e;
+        if (done) return;
+        if (/busy|unclear|did not answer/i.test(e.message)) { if (started < AI_LANES.length) start(started); }
+        else started = AI_LANES.length; // wrong key, logged out, no internet: asking again does not help
+        if (!open) finish(reject, lastErr);
+      });
+    };
+    AI_LANES.forEach(function (ms, lane) { if (lane) timers.push(setTimeout(function () { start(lane); }, ms)); });
+    timers.push(setTimeout(function () { finish(reject, new Error('Google is too slow right now. Take the photo again, or type the details.')); }, AI_GIVE_UP));
+    start(0);
+  });
+}
+
 var busyCount = 0;
 function busy(on, text) {
   busyCount = Math.max(0, busyCount + (on ? 1 : -1));
@@ -1278,7 +1308,11 @@ function prepareImage(file) {
       c2.width = Math.round(c.width * small); c2.height = Math.round(c.height * small);
       c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
       var dataUrl = c2.toDataURL('image/jpeg', 0.85);
-      findCodesInImage(im).then(function (codes) { URL.revokeObjectURL(url); resolve({ base64: dataUrl.split(',')[1], codes: codes }); });
+      // the barcode search can take long, so it runs while the AI is already reading the photo
+      var hunt = { stop: false };
+      var codes = new Promise(function (r) { setTimeout(function () { findCodesInImage(im, hunt).then(r, function () { r([]); }); }, 50); })
+        .then(function (list) { URL.revokeObjectURL(url); return list; });
+      resolve({ base64: dataUrl.split(',')[1], codes: codes, hunt: hunt });
     };
     im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not open that photo.')); };
     im.src = url;
@@ -1353,14 +1387,42 @@ function codesFromCanvas(c) {
     return rankCodes(codes.map(function (t) { return { text: t }; })).map(function (x) { return x.text; });
   });
 }
+/* The barcode the phone read is exact, the AI can mix up 0/O, 5/S... Put both together:
+   1. same text apart from look-alike characters = use the barcode.
+   2. big barcode that ends like the printed serial (Whirlpool) = use the barcode.
+   3. no serial printed = use the big barcode, and mark it "please check". */
+function lookAlike(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[ODQ]/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2').replace(/G/g, '6'); }
+function sameEnding(code, serial) {
+  if (!code || !serial || code === serial || code.length <= serial.length - 3) return false;
+  var t1 = serialTail(code), t2 = serialTail(serial);
+  if (t1 && t2) return t1 === t2;
+  return serial.length >= 8 && code.slice(-8) === serial.slice(-8);
+}
+function mergeCodes(d, codes) {
+  var exact = codes.map(cleanCode).filter(function (c) { return c.length >= 10 && !isProductCode(c) && !/^HTTP/.test(c); });
+  if (d.model) codes.forEach(function (c) { var m = cleanModel(c); if (m.length >= 5 && lookAlike(m) === lookAlike(d.model)) d.model = m; });
+  var same = exact.filter(function (c) { return d.serial && lookAlike(c) === lookAlike(d.serial); })[0];
+  if (same) { d.serial = same; return d; }
+  var big = exact.filter(function (c) { return sameEnding(c, d.serial); })[0];
+  if (big) { d.serial = big; d.serial_from = 'barcode'; }
+  else if (!d.serial && exact.length) {
+    d.serial = exact[0]; d.serial_from = 'barcode';
+    d.unsure_fields = (d.unsure_fields || []).concat('serial');
+  }
+  return d;
+}
+var HUNT_MS = 4000; // the barcode search always gets this long, and longer while the AI is still reading
 $('labelFile').addEventListener('change', function () {
   var file = this.files && this.files[0]; this.value = '';
   if (!file) return;
   busy(true, 'Reading the label…');
   var t0 = Date.now();
-  var tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); $('busyText').textContent = 'Reading the label… ' + s + 's' + (s > 12 ? ' (Google is busy, trying again)' : ''); }, 1000);
+  var tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); $('busyText').textContent = 'Reading the label… ' + s + 's' + aiSlowNote(s); }, 1000);
   prepareImage(file).then(function (img) {
-    return call('readLabel', { base64: img.base64, mime: 'image/jpeg', codes: img.codes }).then(function (d) { return { d: d, img: img }; });
+    return askAI('readLabel', { base64: img.base64, mime: 'image/jpeg', codes: [] }).then(function (d) {
+      setTimeout(function () { img.hunt.stop = true; }, Math.max(0, HUNT_MS - (Date.now() - t0)));
+      return img.codes.then(function (codes) { img.codes = codes; return { d: mergeCodes(d, codes), img: img }; });
+    }, function (e) { img.hunt.stop = true; throw e; });
   }).then(function (r) {
     clearInterval(tick); busy(false);
     var d = r.d;
@@ -1563,17 +1625,18 @@ function makeCanvas(im, max, rotate) {
    Stops as soon as a long (serial) barcode is found; the small product barcode alone does not stop it. */
 var PHOTO_TRIES = [[1800], ['sticker', 0, 1400], ['sticker', 0, 900], [1280], [900], ['sticker', -6, 1200], ['sticker', 6, 1200], ['sticker', -12, 1200], ['sticker', 12, 1200],
   [1600, true], [1280, true], [900, true], ['strip', 0], ['strip', 0.25], ['strip', 0.5], ['strip', 0.125], ['strip', 0.375]];
-function findCodesInImage(im) {
+function findCodesInImage(im, ctl) { // ctl.stop = true ends the search early with what was found
   var all = [], i = 0, sticker;
   var hasLong = function () { return all.some(function (t) { return !isProductCode(t); }); };
   return new Promise(function (resolve) {
+    var later = function () { setTimeout(next, 0); }; // let the screen and the AI answer get a turn between tries
     var next = function () {
-      if (hasLong() || i >= PHOTO_TRIES.length) return resolve(rankCodes(all.map(function (t) { return { text: t }; })).map(function (x) { return x.text; }));
+      if (hasLong() || i >= PHOTO_TRIES.length || (ctl && ctl.stop)) return resolve(rankCodes(all.map(function (t) { return { text: t }; })).map(function (x) { return x.text; }));
       var t = PHOTO_TRIES[i++];
       if (t[0] === 'sticker' && sticker === undefined) sticker = stickerCrop(im);
       var c = t[0] === 'strip' ? makeStrip(im, t[1], 0.5) : t[0] === 'sticker' ? turned(sticker, t[1], t[2]) : makeCanvas(im, t[0], !!t[1]);
       if (!c) return next();
-      codesFromCanvas(c).then(function (codes) { codes.forEach(function (x) { if (all.indexOf(x) === -1) all.push(x); }); next(); }, next);
+      codesFromCanvas(c).then(function (codes) { codes.forEach(function (x) { if (all.indexOf(x) === -1) all.push(x); }); later(); }, later);
     };
     next();
   });
@@ -1646,16 +1709,25 @@ function decodeFile(file) {
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
       URL.revokeObjectURL(url);
-      var found = [];
-      findCodesInImage(im).then(function (codes) { found = codes; if (codes.some(function (t) { return !isProductCode(t); })) resolve(codes); else askAi(); });
-      var askAi = function () {   // no big barcode read: let AI read the printed text (also when only the small barcode was read)
-        if (!S.settings || !S.settings.hasGeminiKey) return resolve(found);
+      var found = null, asked = false, aiDone = false, hunt = { stop: false };
+      var end = function (list) { hunt.stop = true; clearTimeout(slow); resolve(list); };
+      var askAi = function () {
+        if (asked) return; asked = true;
+        // no big barcode read: let AI read the printed text (also when only the small barcode was read)
+        if (!S.settings || !S.settings.hasGeminiKey) { aiDone = true; if (found) end(found); return; }
         scanMsg('Could not read the bars. Asking AI to read the printed numbers…', 'warn');
         var c = makeCanvas(im, 1600, false);
-        call('readCodes', { base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }).then(function (d) {
-          resolve((d.codes || []).map(function (x) { return { text: x.text, kind: x.kind, ai: true }; }));
-        }).catch(function (e) { scanMsg(e.message, 'bad'); resolve(found); });
+        askAI('readCodes', { base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }).then(function (d) {
+          aiDone = true;
+          var list = (d.codes || []).map(function (x) { return { text: x.text, kind: x.kind, ai: true }; });
+          if (list.length || found) end(list.length ? list : found);
+        }).catch(function (e) { aiDone = true; if (found) { scanMsg(e.message, 'bad'); end(found); } });
       };
+      var slow = setTimeout(askAi, 4000); // bars still not read: ask the AI while the search goes on
+      findCodesInImage(im, hunt).then(function (codes) {
+        found = codes;
+        if (aiDone || codes.some(function (t) { return !isProductCode(t); })) end(codes); else askAi();
+      });
     };
     im.onerror = function () { URL.revokeObjectURL(url); resolve([]); };
     im.src = url;
@@ -2183,6 +2255,7 @@ V.settings = function () {
     '<label class="f"><span>Payment types (comma separated)</span><input class="in" id="se_pay" value="' + esc(s.paymentTypes.join(', ')) + '"></label>' +
     '<label class="f" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="se_photo" ' + (s.savePhotos ? 'checked' : '') + ' style="width:22px;height:22px"><span style="margin:0">Keep label photos in Google Drive</span></label>' +
     '<div class="msg ' + (s.hasGeminiKey ? 'ok' : 'warn') + '">Label photo reading (Gemini): ' + (s.hasGeminiKey ? 'ON' : 'OFF: add GEMINI_API_KEY in Apps Script > Project Settings > Script properties') + '</div>' +
+    '<div class="msg ' + (s.hasGroqKey ? 'ok' : 'warn') + '">Backup reader when Google is busy (Groq): ' + (s.hasGroqKey ? 'ON' : 'OFF: add GROQ_API_KEY (free key from console.groq.com) in Script properties') + '</div>' +
     '<button class="btn block" style="margin-top:8px" data-act="saveSettings">Save settings</button>';
 };
 function saveSettings() {
