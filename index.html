@@ -275,7 +275,13 @@ function age(d) { return d ? Math.floor((Date.now() - d.getTime()) / 864e5) : 0;
 function ageText(d) { var n = age(d); return n === 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
 function yes(v) { return v === true || /^(yes|y|true|1)$/i.test(String(v).trim()); }
 function mkey(b, m) { return String(b || '').trim().toUpperCase() + '|' + String(m || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
-function cleanCode(s) { return lgSerial(String(s || '').replace(/^(S\/N|SN|S\.?\s*NO\.?|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').replace(/\s+/g, '').toUpperCase()); }
+function cleanCode(s) { return lgSerial(String(s || '').replace(/^(S\/N|SN|S\.?\s*NO\.?|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').toUpperCase().replace(/[^A-Z0-9\-\/]/g, '')); }
+/* Some QR codes / barcodes hold several codes in one, like "52141501SD03331||250303331DR00646ZD".
+   Split them so each part can be looked up or chosen as the serial. */
+function codeParts(code) {
+  var parts = String(code || '').split(/[|;,\n\r\t]+|\s{2,}/).map(cleanCode).filter(function (x) { return x.length >= 6 && !/^HTTP/.test(x); });
+  return parts.filter(function (x, i) { return parts.indexOf(x) === i; });
+}
 /* LG barcodes hold the S.No with a code before it and "IN" after it:
    barcode JXN0510NRQV194132IN = S.No 510NRQV194132. Keep only the S.No. */
 function lgSerial(s) { var m = /^[A-Z][A-Z0-9]{1,4}(\d{3}[A-Z]{4}\d{6})IN$/.exec(s); return m ? m[1] : s; }
@@ -288,6 +294,65 @@ function serialTail(s) {
 function findSerial(s) {
   var up = cleanCode(s), t = serialTail(up);
   return S.bySerial[up] || (t && S.byTail && S.byTail[t]) || null;
+}
+/* A scanned barcode is exact, but a serial saved from a label photo can be misread:
+   letter O for zero (CCOJS… vs CC0JS…), a dropped character, or a stray mark like Ł.
+   For long serials, match when the two are the same apart from look-alike letters and at most
+   one missing/extra character. Only used when there is exactly one such piece (in stock first). */
+function oneGap(a, b) { // b is a with one character taken out
+  if (a.length !== b.length + 1) return false;
+  var i = 0; while (i < b.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i);
+}
+/* All saved pieces whose serial is the same apart from look-alike letters or one missing/extra character.
+   Uses the lookup tables built in rebuild(), so it stays instant with thousands of pieces. */
+function nearSerials(s) {
+  var k = lookAlike(s), out = [];
+  if (k.length < 10 || !S.byLook) return out;
+  var put = function (l) { (l || []).forEach(function (p) { if (out.indexOf(p) === -1) out.push(p); }); };
+  put(S.byLook[k]);                                                            // same apart from look-alikes
+  put(S.byGap[k]);                                                             // the saved one has one extra character
+  for (var i = 0; i < k.length; i++) put(S.byLook[k.slice(0, i) + k.slice(i + 1)]); // the new one has one extra character
+  return out;
+}
+/* One character different, where one side is a letter and the other a digit (1/T, 0/D…): a misread,
+   not the next piece in a series (those differ digit for digit). Only used to warn when adding. */
+function swapSerials(s, model) {
+  var k = lookAlike(s), out = [];
+  if (k.length < 10 || !S.bySwap) return out;
+  for (var i = 0; i < k.length; i++) (S.bySwap[k.slice(0, i) + '*' + k.slice(i + 1)] || []).forEach(function (p) {
+    var q = lookAlike(p.serial);
+    if (q.length !== k.length || q === k) return;
+    if (/\d/.test(q[i]) && /\d/.test(k[i])) return;
+    if (model && cleanModel(p.model) !== cleanModel(model)) return;
+    if (out.indexOf(p) === -1) out.push(p);
+  });
+  return out;
+}
+/* A saved piece this new serial is probably the same as (but not exactly). Live stock first. */
+function likeSaved(s, model) {
+  if (findSerial(s)) return null;
+  var hits = nearSerials(s).concat(swapSerials(s, model));
+  var inside = insideSerial(s); if (inside && model && cleanModel(inside.model) === cleanModel(model)) hits.push(inside);
+  return hits.filter(function (p) { return p.status === 'In Stock' || p.status === 'Damaged'; })[0] || hits[0] || null;
+}
+/* Two serials typed / scanned for the same form that are really one piece read twice */
+function sameish(a, b) { var x = lookAlike(a), y = lookAlike(b); return x.length >= 10 && (x === y || oneGap(x, y) || oneGap(y, x)); }
+/* The barcode holds the serial plus extra characters (or the other way round): Godrej, Samsung and others
+   put a model or factory code around the serial inside the barcode. Only when exactly one piece fits. */
+function insideSerial(code) {
+  var k = lookAlike(code);
+  if (k.length < 8 || !S.lookList || gtinOk(code)) return null;
+  var hits = [];
+  S.lookList.forEach(function (x) { var q = x[0]; if (q !== k && (k.indexOf(q) !== -1 || (k.length >= 10 && q.indexOf(k) !== -1)) && hits.indexOf(x[1]) === -1) hits.push(x[1]); });
+  var live = hits.filter(function (p) { return p.status === 'In Stock' || p.status === 'Damaged'; });
+  return live.length === 1 ? live[0] : hits.length === 1 ? hits[0] : null;
+}
+function nearSerial(s) {
+  var hits = nearSerials(s);
+  var live = hits.filter(function (p) { return p.status === 'In Stock' || p.status === 'Damaged'; });
+  if (live.length === 1) return live[0];
+  return hits.length === 1 ? hits[0] : null;
 }
 function cleanModel(s) { return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 function can(p) { return !!(S.me && S.me.perms.indexOf(p) !== -1); }
@@ -508,6 +573,8 @@ function brandOf(x) { return String(x.brand || '').trim() || (S.brandByModel && 
 function pkey(x) { return mkey(brandOf(x), x.model); }
 function rebuild() {
   S.byId = {}; S.bySerial = {}; S.byTail = {}; S.modelMap = {}; S.byBarcode = {}; S.groups = {};
+  S.byLook = {}; S.byGap = {}; S.bySwap = {}; S.lookList = [];
+  var push = function (map, k, p) { (map[k] || (map[k] = [])).push(p); };
   buildBrandByModel();
   // library entries with a brand first, so a brand-less duplicate merges into them
   S.models.slice().sort(function (a, b) { return (a.brand ? 0 : 1) - (b.brand ? 0 : 1); }).forEach(function (m) {
@@ -519,7 +586,13 @@ function rebuild() {
   });
   S.pieces.forEach(function (p) {
     S.byId[p.id] = p;
-    if (p.serial) { S.bySerial[p.serial.toUpperCase()] = p; S.bySerial[cleanCode(p.serial)] = p; var tl = serialTail(p.serial); if (tl) S.byTail[tl] = p; }
+    if (p.serial) {
+      S.bySerial[p.serial.toUpperCase()] = p; S.bySerial[cleanCode(p.serial)] = p; var tl = serialTail(p.serial); if (tl) S.byTail[tl] = p;
+      var parts = codeParts(p.serial); if (parts.length > 1) parts.forEach(function (x) { if (!S.bySerial[x]) S.bySerial[x] = p; }); // a saved "A||B" is found by A or B
+      var lk = lookAlike(p.serial);
+      push(S.byLook, lk, p); if (lk.length >= 8) S.lookList.push([lk, p]);
+      if (lk.length >= 10) for (var j = 0; j < lk.length; j++) { push(S.byGap, lk.slice(0, j) + lk.slice(j + 1), p); push(S.bySwap, lk.slice(0, j) + '*' + lk.slice(j + 1), p); }
+    }
     var k = pkey(p);
     var g = S.groups[k] || (S.groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, m: S.modelMap[k] || null, stock: [], damaged: [], sold: [], all: [] });
     g.all.push(p);
@@ -1140,7 +1213,7 @@ function dropWrongBarcode() {
   if (k && k !== pkey({ brand: F.brand, model: F.model })) F.barcode = '';
 }
 function isEan(code) {
-  if (!/^\d{13}$/.test(code)) return false;
+  if (!/^\d{13}$/.test(code) || (S.bySerial && findSerial(code))) return false;
   var s = 0;
   for (var i = 0; i < 12; i++) s += Number(code[i]) * (i % 2 ? 3 : 1);
   return (10 - s % 10) % 10 === Number(code[12]);
@@ -1148,8 +1221,8 @@ function isEan(code) {
 function parseLabelCode(code) {
   var out = {};
   if (!/[:=;\n|]/.test(code)) return out;
-  var sm = code.match(/(?:S\/?N|SR\.?\s*NO\.?|SERIAL(?:\s*(?:NO\.?|NUMBER))?)\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);
-  var mm = code.match(/MODEL(?:\s*(?:NO\.?|NAME|NUMBER))?\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/\.]{2,}(?: [A-Z0-9\-\/\.]+)?)/i);
+  var sm = code.match(/(?:^|[^A-Z0-9])(?:S\/?N|SR\.?\s*NO\.?|SERIAL(?:\s*(?:NO\.?|NUMBER))?)\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i); // the word must stand alone: "NEWSERIAL9876X" is a serial, not "SERIAL 9876X"
+  var mm = code.match(/(?:^|[^A-Z0-9])MODEL(?:\s*(?:NO\.?|NAME|NUMBER))?\s*[:=#.\-]?\s*([A-Z0-9][A-Z0-9\-\/\.]{2,}(?: [A-Z0-9\-\/\.]+)?)/i);
   if (sm) out.serial = cleanCode(sm[1]);
   if (mm) out.model = cleanModel(mm[1]);
   return out;
@@ -1165,6 +1238,16 @@ function addCode(code, mode) {
     if (parsed.model && !F.model) { F.model = parsed.model; applyModel(); said.push('model ' + parsed.model); }
     if (parsed.serial) { var r = addSerial(parsed.serial); said.push(r.text); }
     return { kind: 'ok', text: 'Read ' + said.join(', ') };
+  }
+  var parts = codeParts(code);
+  if (parts.length > 1) {
+    var saved = parts.filter(function (x) { return findSerial(x); })[0];
+    if (saved) return addSerial(saved);
+    var cands = parts.filter(function (x) {
+      return !isProductCode(x) && /[A-Z]/.test(x) && /\d/.test(x) && x !== cleanModel(F.model) && !S.models.some(function (m) { return cleanModel(m.model) === x; });
+    });
+    if (cands.length === 1) return addSerial(cands[0]);
+    return { kind: 'warn', text: 'This code holds ' + parts.length + ' codes. Pick the one printed as the serial.', parts: cands.length ? cands : parts };
   }
   var digits = /^\d+$/.test(code);
   if (digits && S.byBarcode[code]) {
@@ -1183,6 +1266,11 @@ function addCode(code, mode) {
   }
   return addSerial(code);
 }
+/* A scanned code held several codes: ask which one is the serial printed on the label */
+function pickPart(r) {
+  return choose('Which one is the serial?', r.parts.map(function (x) { return { v: x, label: x, sub: findSerial(x) ? 'Already saved' : '' }; }),
+    'Check the label and tap the code printed next to <b>Serial No / S/N</b>.').then(function (c) { return c ? addSerial(c) : null; });
+}
 /* The small product barcode (EAN) was seen together with the serial: use it to fill the model
    if it is known, otherwise remember it for this model. */
 function addEan(ean) {
@@ -1200,9 +1288,12 @@ function addSerial(s) {
   if (F.serials.indexOf(s) !== -1) return { kind: 'warn', text: s + ' is already in the list' };
   var t = serialTail(s);
   if (t && F.serials.some(function (x) { return serialTail(x) === t; })) return { kind: 'warn', text: s + ' is already in the list' };
-  var ex = findSerial(s);
+  // the same piece read a little differently (O/0, a dropped or extra character): treat it as the one already there
+  var twin = F.serials.filter(function (x) { return sameish(x, s); })[0];
+  if (twin) return { kind: 'warn', text: s + ' is already in the list' };
+  var ex = findSerial(s) || likeSaved(s, F.model);
+  if (ex) { if (F.serials.indexOf(ex.serial) === -1) F.serials.push(ex.serial); return { kind: 'bad', text: ex.serial + ' is ALREADY saved as ' + ex.id + ' (' + ex.status + '). It will be skipped.' }; }
   F.serials.push(s);
-  if (ex) return { kind: 'bad', text: s + ' is ALREADY saved as ' + ex.id + ' (' + ex.status + '). It will be skipped.' };
   if (F.model && cleanModel(s) === cleanModel(F.model)) return { kind: 'warn', text: 'Added ' + s + ' but it looks like the MODEL number. Check it.' };
   return { kind: 'ok', text: 'Serial ' + s + ' added (' + F.serials.length + ')' };
 }
@@ -1272,10 +1363,14 @@ function saveAdd() {
   if (!F.brand) miss.push('brand');
   if (!F.model) miss.push('model number');
   var serials = F.serials.filter(function (s) { return !findSerial(s); });
+  if (!serials.length && F.serials.length) { toast('Already saved: ' + F.serials.map(function (s) { return findSerial(s).id; }).join(', '), 'bad'); return; }
   if (!serials.length) miss.push('serial number');
   if (miss.length) { toast('Please fill: ' + miss.join(', '), 'bad'); return; }
   var piece = {};
   ['category', 'brand', 'model', 'size', 'type', 'variant', 'star', 'colour', 'mrp', 'mfg', 'country', 'other', 'location', 'note', 'barcode'].forEach(function (k) { piece[k] = F[k]; });
+  sendAdd(piece, serials);
+}
+function sendAdd(piece, serials) {
   var args = { piece: piece, serials: serials };
   if (F.photo && S.settings.savePhotos) args.photo = F.photo;
   run(call('addPieces', args), 'Saving ' + serials.length + ' piece' + (serials.length > 1 ? 's' : '') + '…').then(function (d) {
@@ -1283,7 +1378,7 @@ function saveAdd() {
     localStorage.setItem('ss_lastAdd', JSON.stringify({ category: F.category, location: F.location }));
     var ids = d.added.map(function (r) { return r[0]; });
     var msg = 'Saved ' + ids.length + ': ' + ids.slice(0, 4).join(', ') + (ids.length > 4 ? '…' : '');
-    if (d.skipped.length) msg += '. Skipped ' + d.skipped.length + ' already saved.';
+    if (d.skipped.length) msg += '. Skipped ' + d.skipped.length + ' already saved (' + d.skipped.slice(0, 3).map(function (x) { return x.id; }).join(', ') + ')';
     toast(msg, d.added.length ? 'ok' : 'bad', 4000);
     // keep the model, ready for the next piece of the same model
     F.serials = []; F.photo = null; F.unsure = []; F.mfg = F.mfg; F.info = 'model';
@@ -1356,7 +1451,14 @@ function zxDecode(c, kind) {
   } catch (e) { return null; }
   finally { try { r.reset(); } catch (e) {} }
 }
-function isProductCode(t) { return /^\d{8}$|^\d{12,13}$/.test(String(t || '')); }
+/* The small product barcode (EAN/UPC): all digits AND a correct check digit. Some brands (Godrej…) print
+   serials that are only digits; a code already saved as a serial is never a product barcode. */
+function gtinOk(t) {
+  t = String(t || ''); if (!/^(\d{8}|\d{12,14})$/.test(t)) return false;
+  for (var s = 0, i = t.length - 2, w = 3; i >= 0; i--, w = 4 - w) s += Number(t[i]) * w;
+  return (10 - s % 10) % 10 === Number(t[t.length - 1]);
+}
+function isProductCode(t) { return gtinOk(t) && !(S.bySerial && findSerial(t)); }
 /* Several codes seen at once: the big serial barcode first, then QR / others, the product barcode (EAN) last */
 function rankCodes(list) {
   return list.slice().sort(function (a, b) {
@@ -1452,7 +1554,7 @@ $('labelFile').addEventListener('change', function () {
 var SC = { stream: null, video: null, timer: null, busy: false, frame: 0, torch: false, opts: null, last: '', lastAt: 0, count: 0, log: [] };
 var BAND = { top: 0.30, height: 0.40 };  // the white box: middle 40% of the picture
 function openScanner(opts) {
-  SC.opts = opts; SC.eanAt = 0; SC.ean = null; SC.last = ''; SC.count = 0; SC.log = []; SC.frame = 0; SC.torch = false;
+  SC.opts = opts; SC.paused = false; SC.eanAt = 0; SC.ean = null; SC.last = ''; SC.count = 0; SC.log = []; SC.frame = 0; SC.torch = false;
   $('scanTitle').textContent = opts.title || 'Scan';
   $('scanCount').classList.add('hidden');
   $('scanList').innerHTML = '';
@@ -1490,7 +1592,7 @@ function scanLoop() {
   clearTimeout(SC.timer);
   if (!SC.stream || !SC.opts) return;
   var v = SC.video;
-  if (v.readyState >= 2 && v.videoWidth && !SC.busy) {
+  if (v.readyState >= 2 && v.videoWidth && !SC.busy && !SC.paused) {
     SC.busy = true;
     scanFrame(v).then(function (r) { SC.busy = false; if (r) gotFrame(r); }, function () { SC.busy = false; });
   }
@@ -1533,6 +1635,12 @@ function scanFrame(v) {
 function gotFrame(r) {
   var now = Date.now();
   if (r.ean) SC.ean = { text: r.ean, at: now };
+  if (isProductCode(r.code) && SC.opts && SC.opts.needSerial) {
+    // only the small product barcode: keep the camera open and wait for the serial
+    if (!SC.ean || SC.ean.text !== r.code) { var km = S.byBarcode[r.code] && S.modelMap[S.byBarcode[r.code]]; scanMsg('Product barcode read' + (km ? ' (' + km.brand + ' ' + km.model + ')' : '') + '. Now point at the BIG barcode for the serial.', 'warn'); }
+    SC.ean = { text: r.code, at: now };
+    return;
+  }
   if (isProductCode(r.code) && SC.opts && !SC.opts.eanFirst) {
     if (!SC.eanAt || now - SC.eanAt > 4000) { SC.eanAt = now; scanMsg('Small product barcode seen. Point at the BIG barcode (the long one).', 'warn'); return; }
     if (now - SC.eanAt < 1500) return;
@@ -1575,7 +1683,7 @@ function onScanned(text) {
 }
 function handleScanned(text, ean) {
   var opts = SC.opts; if (!opts) return;
-  if (ean === undefined) ean = SC.ean && Date.now() - SC.ean.at < 3000 && SC.ean.text !== text ? SC.ean.text : '';
+  if (ean === undefined) ean = SC.ean && Date.now() - SC.ean.at < (opts.needSerial ? 30000 : 3000) && SC.ean.text !== text ? SC.ean.text : '';
   SC.ean = null;
   if (!opts.continuous) { beep(true); closeScanner(); opts.onCode(text, ean); return; }
   var r = opts.onCode(text, ean) || { kind: 'ok', text: text };
@@ -1739,9 +1847,12 @@ function lookupCode(code) {
   code = String(code || '').trim();
   var up = cleanCode(code);
   var parsed = parseLabelCode(code);
-  if (parsed.serial && findSerial(parsed.serial)) return { piece: findSerial(parsed.serial) };
-  if (findSerial(up)) return { piece: findSerial(up) };
+  var tries = [parsed.serial, up].concat(codeParts(code)).filter(Boolean);
+  var i, hit0;
+  for (i = 0; i < tries.length; i++) if ((hit0 = findSerial(tries[i]))) return { piece: hit0 };
   if (S.byId[code.toUpperCase()]) return { piece: S.byId[code.toUpperCase()] };
+  for (i = 0; i < tries.length; i++) if ((hit0 = nearSerial(tries[i]))) return { piece: hit0 };
+  if (!S.byBarcode[code]) for (i = 0; i < tries.length; i++) if ((hit0 = insideSerial(tries[i]))) return { piece: hit0 };
   if (S.byBarcode[code]) return { model: S.byBarcode[code] };
   var mm = cleanModel(parsed.model || code);
   var hit = S.models.filter(function (m) { return cleanModel(m.model) === mm; })[0];
@@ -2324,14 +2435,22 @@ var ACT = {
   addPhoto: function () { $('labelFile').click(); },
   addScan: function () {
     openScanner({ title: 'Scan label code', hint: 'Scan the BIG barcode (serial). The model fills in by itself if known.', continuous: false,
-      wantEan: true,
-      onCode: function (code, ean) { var pre = addEan(ean); var r = addCode(code, 'smart'); r.text = pre + r.text; toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '', 4000); render(); } });
+      wantEan: true, needSerial: true,
+      onCode: function (code, ean) {
+        var pre = addEan(ean); var r = addCode(code, 'smart');
+        var show = function (r) { toast(pre + r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : '', 5000); render(); };
+        if (r.parts) pickPart(r).then(function (r2) { show(r2 || r); }); else show(r);
+      } });
   },
   addScanSerials: function () {
     openScanner({ title: 'Scan serials', hint: 'Scan the BIG barcode (serial) of each piece, one after another', continuous: true,
       counter: function () { return F.serials.length + ' serial' + (F.serials.length === 1 ? '' : 's'); },
       wantEan: true,
-      onCode: function (code, ean) { var pre = addEan(ean); var r = addCode(code, 'serial'); r.text = pre + r.text; return r; },
+      onCode: function (code, ean) {
+        var pre = addEan(ean); var r = addCode(code, 'serial'); r.text = pre + r.text;
+        if (r.parts) { SC.paused = true; pickPart(r).then(function (r2) { SC.paused = false; if (r2) { scanMsg(r2.text, r2.kind); beep(r2.kind === 'ok'); if (r2.kind === 'ok') SC.count++; $('scanCount').textContent = F.serials.length + ' serial' + (F.serials.length === 1 ? '' : 's'); } }); }
+        return r;
+      },
       onClose: function () { if (cur().name === 'add') render(); } });
   },
   saveAdd: saveAdd,
@@ -2350,7 +2469,7 @@ var ACT = {
     } });
   },
   sellScan: function () {
-    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the BIG barcode (serial)', continuous: false, onCode: function (code) {
+    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the BIG barcode (serial)', continuous: false, needSerial: true, onCode: function (code) {
       var r = lookupCode(code);
       if (!r.piece) return toast('Not found: ' + (r.unknown || code) + '. Is it added to stock?', 'bad', 5000);
       if (r.piece.status !== 'In Stock') { toast(r.piece.serial + ' is ' + r.piece.status, 'bad'); return go('piece', { id: r.piece.id }); }
