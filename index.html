@@ -275,7 +275,15 @@ function age(d) { return d ? Math.floor((Date.now() - d.getTime()) / 864e5) : 0;
 function ageText(d) { var n = age(d); return n === 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
 function yes(v) { return v === true || /^(yes|y|true|1)$/i.test(String(v).trim()); }
 function mkey(b, m) { return String(b || '').trim().toUpperCase() + '|' + String(m || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
-function cleanCode(s) { return lgSerial(String(s || '').replace(/^(S\/N|SN|S\.?\s*NO\.?|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').toUpperCase().replace(/[^A-Z0-9\-\/]/g, '')); }
+/* Scanner leftovers: "]C1" / "]d2" in front (a hidden code some scanners add), and GS1 codes that carry the
+   serial after (21), like Bluestar's "(01)05212004215310(21)IN5921309985" = serial IN5921309985. */
+function gs1Serial(s) {
+  s = String(s || '').replace(/[\x00-\x1f]/g, ' ').trim().replace(/^\][A-Za-z]\d/, '');
+  var m = /\(21\)\s*([A-Za-z0-9\-\/]+)/.exec(s); if (m) return m[1];
+  m = /^01(\d{14})21([A-Za-z0-9]{4,20})$/.exec(s.replace(/\s+/g, '')); if (m && gtinOk(m[1])) return m[2];
+  return s;
+}
+function cleanCode(s) { return lgSerial(gs1Serial(s).replace(/^(S\/N|SN|S\.?\s*NO\.?|SR\.?\s*NO\.?|SERIAL\s*(NO\.?|NUMBER))[:\s]*/i, '').toUpperCase().replace(/[^A-Z0-9\-\/]/g, '')); }
 /* Some QR codes / barcodes hold several codes in one, like "52141501SD03331||250303331DR00646ZD".
    Split them so each part can be looked up or chosen as the serial. */
 function codeParts(code) {
@@ -1244,7 +1252,7 @@ function addCode(code, mode) {
     var saved = parts.filter(function (x) { return findSerial(x); })[0];
     if (saved) return addSerial(saved);
     var cands = parts.filter(function (x) {
-      return !isProductCode(x) && /[A-Z]/.test(x) && /\d/.test(x) && x !== cleanModel(F.model) && !S.models.some(function (m) { return cleanModel(m.model) === x; });
+      return !isProductCode(x) && !/^\d{8}[A-Z]{2}\d{5}$/.test(x) && /[A-Z]/.test(x) && /\d/.test(x) && x !== cleanModel(F.model) && !S.models.some(function (m) { return cleanModel(m.model) === x; });
     });
     if (cands.length === 1) return addSerial(cands[0]);
     return { kind: 'warn', text: 'This code holds ' + parts.length + ' codes. Pick the one printed as the serial.', parts: cands.length ? cands : parts };
