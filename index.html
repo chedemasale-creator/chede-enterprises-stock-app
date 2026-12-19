@@ -1902,6 +1902,7 @@ function mvAdd(code) {
 var CK = JSON.parse(localStorage.getItem('ss_check') || 'null');
 function saveCk() { localStorage.setItem('ss_check', JSON.stringify(CK)); }
 var CKC = 'All'; // product type chosen on the start screen of a stock check
+var CKL = ''; // place chosen on the start screen of a stock check
 function ckCat() { return CK && CK.cat && CK.cat !== 'All' ? CK.cat : ''; }
 function ckName() {
   var where = CK.location === 'All' ? 'all places' : CK.location;
@@ -2040,16 +2041,17 @@ V.check = function (p) {
       '<h3>Which product are you checking?</h3>' +
       '<div class="seg">' + ['All'].concat(S.categories).map(function (c) { return '<button class="' + (CKC === c ? 'on' : '') + '" data-act="ckCat" data-v="' + esc(c) + '">' + esc(c === 'All' ? 'All' : catShort(c)) + '</button>'; }).join('') + '</div>' +
       '<h3>Which place?</h3>' +
-      S.settings.locations.map(function (l) { return '<button class="row" style="width:100%" data-act="ckStart" data-v="' + esc(l) + '"><div class="grow"><b>' + esc(l) + '</b></div><div class="count">' + (counts[l] || 0) + '</div></button>'; }).join('') +
-      '<button class="row" style="width:100%" data-act="ckStart" data-v="All"><div class="grow"><b>All places</b></div><div class="count">' + total + '</div></button>';
+      '<select class="in" id="ckLoc">' + S.settings.locations.map(function (l) { return '<option value="' + esc(l) + '"' + (CKL === l ? ' selected' : '') + '>' + esc(l) + ' (' + (counts[l] || 0) + ')</option>'; }).join('') +
+      '<option value="All"' + (CKL === 'All' ? ' selected' : '') + '>All places, kept separate (' + total + ')</option></select>' +
+      '<button class="btn block" style="margin-top:12px" data-act="ckStart">' + IC.scan + 'Start check</button>';
   }
   var exp = ckExpected();
   var found = exp.filter(function (x) { return CK.found[x.id]; });
   var missing = exp.filter(function (x) { return !CK.found[x.id]; });
   var pct = exp.length ? Math.round(found.length / exp.length * 100) : 100;
   var t = CK.tab || 'missing';
-  var list = t === 'missing' ? missing.map(pieceRow).join('') || '<div class="empty">Nothing missing. All found!</div>'
-    : t === 'found' ? found.map(pieceRow).join('') || '<div class="empty">Nothing scanned yet.</div>'
+  var list = t === 'missing' ? ckByPlace(missing, exp) || '<div class="empty">Nothing missing. All found!</div>'
+    : t === 'found' ? ckByPlace(found, exp) || '<div class="empty">Nothing scanned yet.</div>'
     : (CK.extra.map(function (e) {
       var pc = findSerial(e.code);
       var btn = pc && (pc.status === 'In Stock' || pc.status === 'Damaged') && CK.location !== 'All' && pc.location !== CK.location && can('move')
@@ -2058,13 +2060,33 @@ V.check = function (p) {
     }).join('') || '<div class="empty">No extra pieces.</div>');
   return (CK.mode === 'tally' ? '<div class="msg info"><b>Monthly tally ' + esc(monthName(CK.month)) + '.</b> Scan the SERIAL of every piece in ALL places (showroom, godown, damaged pieces too).</div>' : '') +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>' + esc(CK.mode === 'tally' ? 'Tally: all places' : ckName()) + '</b><span class="muted small">started ' + fmtDT(new Date(CK.started)) + '</span></div>' +
-    '<div style="font-size:26px;font-weight:750;margin:6px 0">' + found.length + ' / ' + exp.length + ' <span class="small muted" style="font-weight:600">found</span></div><div class="bar"><div style="width:' + pct + '%"></div></div>' + ckWho() + '</div>' +
+    '<div style="font-size:26px;font-weight:750;margin:6px 0">' + found.length + ' / ' + exp.length + ' <span class="small muted" style="font-weight:600">found</span></div><div class="bar"><div style="width:' + pct + '%"></div></div>' + ckPlaces(exp) + ckWho() + '</div>' +
     '<button class="btn block" style="margin-top:12px" data-act="ckScan">' + IC.scan + 'Scan pieces</button>' +
     '<form class="search" id="ckForm" style="margin-top:10px"><input id="ckIn" placeholder="Or type serial / stock ID" autocomplete="off" autocapitalize="characters"><button class="btn" style="min-height:38px;padding:6px 14px">OK</button></form>' +
     '<div class="seg" style="margin-top:14px">' + [['missing', 'Not found ' + missing.length], ['found', 'Found ' + found.length], ['extra', 'Extra ' + CK.extra.length]].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="ckTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
     '<div style="margin-top:12px">' + list + '</div>' +
     '<div class="grid2" style="margin-top:16px"><button class="btn line" data-act="ckCancel">Cancel ' + (CK.mode === 'tally' ? 'tally' : 'check') + '</button><button class="btn okb" data-act="' + (CK.mode === 'tally' ? 'tlFinish' : 'ckFinish') + '">Finish & save</button></div>';
 };
+/* A check of all places: Godown and Showroom are listed and counted apart, never added together */
+function ckPlaceList(exp) {
+  var seen = {}, a = [];
+  S.settings.locations.concat(exp.map(function (x) { return x.location || '-'; })).forEach(function (l) { if (!seen[l]) { seen[l] = 1; a.push(l); } });
+  return a.filter(function (l) { return exp.some(function (x) { return (x.location || '-') === l; }); });
+}
+function ckPlaces(exp) {
+  if (CK.location !== 'All') return '';
+  return '<div class="chips" style="margin-top:10px">' + ckPlaceList(exp).map(function (l) {
+    var e = exp.filter(function (x) { return (x.location || '-') === l; });
+    return '<span class="chip">' + esc(l) + ': <b>' + e.filter(function (x) { return CK.found[x.id]; }).length + ' / ' + e.length + '</b></span>';
+  }).join('') + '</div>';
+}
+function ckByPlace(items, exp) {
+  if (CK.location !== 'All') return items.map(pieceRow).join('');
+  return ckPlaceList(exp).map(function (l) {
+    var g = items.filter(function (x) { return (x.location || '-') === l; });
+    return g.length ? '<h3>' + esc(l) + ' (' + g.length + ')</h3>' + g.map(pieceRow).join('') : '';
+  }).join('');
+}
 function ckWho() {
   if (!CK.shared) return '';
   var n = {}, me = String(S.me.name);
@@ -2075,6 +2097,7 @@ function ckWho() {
   return '<div class="muted small" style="margin-top:8px">Shared check · started by ' + esc(CK.startedBy || '') + (who ? '<br>Found by: ' + who : '') + (wait ? '<br><span style="color:var(--warn)">' + wait + ' scans waiting to send</span>' : '') + '</div>';
 }
 AFTER.check = function () {
+  if ($('ckLoc')) $('ckLoc').onchange = function () { CKL = this.value; };
   var f = $('ckForm'); if (!f) return;
   f.onsubmit = function (e) { e.preventDefault(); var v = $('ckIn').value.trim(); if (!v) return; var r = ckCode(v); toast(r.text, r.kind === 'ok' ? 'ok' : r.kind === 'bad' ? 'bad' : ''); render(); };
 };
@@ -2555,8 +2578,8 @@ var ACT = {
     });
   },
   ckCat: function (el) { CKC = el.dataset.v; render(); },
-  ckStart: function (el) {
-    var loc = el.dataset.v;
+  ckStart: function () {
+    var loc = $('ckLoc') ? $('ckLoc').value : 'All'; CKL = loc;
     run(call('checkStart', { location: loc, category: CKC }), 'Starting check…').then(function (st) {
       var joined = st.active && (st.active.location !== loc || st.active.category !== CKC);
       ckFromState(st); CKLIVE = st; render();
