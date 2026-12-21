@@ -284,8 +284,8 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 .label .mrp{background:#000;color:#fff;border-radius:1.5mm;padding:1.6mm 3.2mm 1.4mm;display:flex;align-items:baseline;gap:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .label .mrp small{font-size:3mm;font-weight:700;letter-spacing:.6mm}
 .label .mrp b{font-size:8mm;line-height:1;font-weight:700}
-.label .side{border-left:.3mm solid #000;display:flex;align-items:center;justify-content:center;gap:1.6mm;padding:5mm 0}
-.label .side svg{width:11mm;height:66mm;display:block}
+.label .side{border-left:.3mm solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;padding:4mm 0}
+.label .side svg{width:20mm;height:20mm;display:block}
 .label .side .code{writing-mode:vertical-rl;transform:rotate(180deg);font-family:"Courier New",monospace;font-weight:700;font-size:4mm;letter-spacing:.9mm;white-space:nowrap}
 /* A4 sheet with 4 labels of 99.1 x 139 mm (2 across, 2 down). The label is turned to stand upright. */
 .a4{position:relative;width:210mm;height:297mm;background:#fff;overflow:hidden}
@@ -2887,15 +2887,65 @@ function similarity(a, b) {
 }
 
 /* ---------- the label: 139 x 99.1 mm, black on white. No cost price on it. ---------- */
-var BAR = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
-// Code 128-B standing upright: bars run across (scanners read it at any angle).
-function barcodeV(text) {
-  var v = [104]; for (var i = 0; i < text.length; i++) v.push(text.charCodeAt(i) - 32);
-  var s = 104; for (i = 1; i < v.length; i++) s += v[i] * i; v.push(s % 103, 106);
-  var pat = v.map(function (x) { return BAR[x]; }).join(''), total = 0; for (i = 0; i < pat.length; i++) total += +pat[i];
-  var q = 10, y = q, r = '';
-  for (i = 0; i < pat.length; i++) { var n = +pat[i]; if (i % 2 === 0) r += '<rect x="0" y="' + (total + q * 2 - y - n) + '" width="10" height="' + n + '"/>'; y += n; }
-  return '<svg viewBox="0 0 10 ' + (total + q * 2) + '" preserveAspectRatio="none" fill="#000">' + r + '</svg>';
+/* QR code maker (byte mode, error level M, versions 1-3, mask 0). Codes like SF-0001 fit in the smallest size (21 x 21). */
+function qrMatrix(text) {
+  var bytes = unescape(encodeURIComponent(text)).split('').map(function (c) { return c.charCodeAt(0); });
+  var V = [null, { n: 26, ec: 10 }, { n: 44, ec: 16 }, { n: 70, ec: 26 }], ver = 0;
+  for (var v = 1; v <= 3; v++) if (bytes.length <= V[v].n - V[v].ec - 2) { ver = v; break; }
+  if (!ver) throw new Error('Code too long for the label QR');
+  var dataLen = V[ver].n - V[ver].ec, bits = [];
+  var put = function (val, len) { for (var i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  put(4, 4); put(bytes.length, 8); bytes.forEach(function (b) { put(b, 8); });
+  put(0, Math.min(4, dataLen * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  var data = [];
+  for (var i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  for (var pad = 0xEC; data.length < dataLen; pad ^= 0xEC ^ 0x11) data.push(pad);
+  // Reed-Solomon error correction
+  var mul = function (x, y) { var z = 0; for (var k = 7; k >= 0; k--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> k) & 1) * x; } return z & 255; };
+  var gen = [1], root = 1;
+  for (i = 0; i < V[ver].ec; i++) { // generator = (x + 1)(x + 2)(x + 4)...
+    var ng = new Array(gen.length + 1).fill(0);
+    for (var a = 0; a < gen.length; a++) { ng[a] ^= gen[a]; ng[a + 1] ^= mul(gen[a], root); }
+    gen = ng; root = mul(root, 2);
+  }
+  var j, x, y;
+  var ecc = new Array(V[ver].ec).fill(0);
+  data.forEach(function (b) { var f = b ^ ecc.shift(); ecc.push(0); for (var k = 0; k < ecc.length; k++) ecc[k] ^= mul(gen[k + 1], f); });
+  var all = data.concat(ecc);
+  // modules
+  var size = 17 + 4 * ver, M = [], F = [];
+  for (i = 0; i < size; i++) { M.push(new Array(size).fill(0)); F.push(new Array(size).fill(false)); }
+  var setF = function (x, y, d) { M[y][x] = d ? 1 : 0; F[y][x] = true; };
+  var finder = function (cx, cy) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4); } };
+  for (i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+  finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+  if (ver > 1) { var c = size - 7; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) setF(c + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+  // format bits: level M (00), mask 0
+  var fd = 0, rem = fd; for (i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  var fb = ((fd << 10) | rem) ^ 0x5412, bit = function (k) { return (fb >>> k) & 1; };
+  for (i = 0; i <= 5; i++) setF(8, i, bit(i));
+  setF(8, 7, bit(6)); setF(8, 8, bit(7)); setF(7, 8, bit(8));
+  for (i = 9; i < 15; i++) setF(14 - i, 8, bit(i));
+  for (i = 0; i < 8; i++) setF(size - 1 - i, 8, bit(i));
+  for (i = 8; i < 15; i++) setF(8, size - 15 + i, bit(i));
+  setF(8, size - 8, 1);
+  // data, zigzag from the bottom right
+  var n = 0;
+  for (var right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (var vert = 0; vert < size; vert++) for (j = 0; j < 2; j++) {
+      var x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+      if (!F[y][x] && n < all.length * 8) { M[y][x] = (all[n >>> 3] >>> (7 - (n & 7))) & 1; n++; }
+    }
+  }
+  for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (!F[y][x] && (x + y) % 2 === 0) M[y][x] ^= 1;
+  return M;
+}
+function qrSVG(text) {
+  var M = qrMatrix(text), n = M.length, q = 2, p = '';
+  for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (M[y][x]) p += 'M' + (x + q) + ' ' + (y + q) + 'h1v1h-1z';
+  return '<svg viewBox="0 0 ' + (n + q * 2) + ' ' + (n + q * 2) + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + p + '" fill="#000"/></svg>';
 }
 function costCode(n) { var k = 'KRISHNAMBT'; n = Number(n); return n > 0 ? String(Math.round(n / 100)).split('').map(function (d) { return k[+d]; }).join('') : ''; }
 function labelHTML(p) {
@@ -2908,7 +2958,7 @@ function labelHTML(p) {
     (p.size ? '<div class="size">' + esc(p.size) + '</div>' : '') +
     '<ul class="bul">' + specs.slice(0, 6).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
     '<div class="foot"><span class="ccode">' + esc(costCode(d.nlc)) + '</span>' + (p.mrp ? '<span class="mrp"><small>MRP</small><b>' + money(p.mrp) + '</b></span>' : '') + '</div>' +
-    '</div><div class="side">' + barcodeV(p.id) + '<span class="code">' + esc(p.id) + '</span></div></div></div>';
+    '</div><div class="side">' + qrSVG(p.id) + '<span class="code">' + esc(p.id) + '</span></div></div></div>';
 }
 function fitPaper() {
   document.querySelectorAll('.paper').forEach(function (w) {
