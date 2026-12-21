@@ -2606,9 +2606,9 @@ var ACT = {
   },
   saveAdd: saveAdd,
   globalScan: function () {
-    openScanner({ title: 'Scan', hint: 'Scan a serial, QR code or product barcode', continuous: false, onCode: function (code) {
+    openScanner({ title: 'Scan', hint: 'Scan the barcode or QR', continuous: false, onCode: function (code) {
       var r = lookupCode(code);
-      if (r.piece) return go('piece', { id: r.piece.id });
+      if (r.piece) { matchSec(r.piece); return go('piece', { id: r.piece.id }); }
       if (r.model) return go('model', { key: r.model });
       var opts = [];
       if (can('add')) opts.push({ v: 'add', label: 'Add as new stock', sub: 'Use ' + r.unknown + ' as the serial' });
@@ -2620,9 +2620,10 @@ var ACT = {
     } });
   },
   sellScan: function () {
-    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the BIG barcode (serial)', continuous: false, needSerial: true, onCode: function (code) {
+    openScanner({ title: 'Scan the piece to sell', hint: 'Scan the barcode or QR on the piece', continuous: false, needSerial: true, onCode: function (code) {
       var r = lookupCode(code);
       if (!r.piece) return toast('Not found: ' + (r.unknown || code) + '. Is it added to stock?', 'bad', 5000);
+      matchSec(r.piece);
       if (r.piece.status !== 'In Stock') { toast(r.piece.serial + ' is ' + r.piece.status, 'bad'); return go('piece', { id: r.piece.id }); }
       go('sell', { id: r.piece.id });
     } });
@@ -2708,7 +2709,7 @@ var ACT = {
   },
   ckTab: function (el) { CK.tab = el.dataset.v; saveCk(); render(); },
   ckScan: function () {
-    openScanner({ title: CK.mode === 'tally' ? 'Monthly tally' : 'Check: ' + ckName(), hint: 'Scan the BIG barcode (serial) of every piece you see', continuous: true,
+    openScanner({ title: CK.mode === 'tally' ? 'Monthly tally' : 'Check: ' + ckName(), hint: 'Scan the barcode or QR of every piece you see', continuous: true,
       counter: function () { var e = ckExpected(); return e.filter(function (x) { return CK.found[x.id]; }).length + ' / ' + e.length; },
       onCode: ckCode, onClose: function () { if (cur().name === 'check') render(); } });
   },
@@ -2782,6 +2783,13 @@ function setSec(s) {
   if (s === SEC) return;
   SEC = s; localStorage.setItem('ss_sec', s);
   ST.cat = 'All'; CKC = 'All'; rebuild(); tab('home');
+}
+/* a scanned piece from the other section: switch the top switch to its section, quietly */
+function matchSec(p) {
+  var s = isFurn(p.category) ? 'furniture' : 'electronics';
+  if (s === SEC) return;
+  SEC = s; localStorage.setItem('ss_sec', s);
+  ST.cat = 'All'; CKC = 'All'; rebuild();
 }
 function secSwitch() {
   return '<div class="seg secSw">' + [['electronics', 'Electronics'], ['furniture', 'Furniture']].map(function (x) {
