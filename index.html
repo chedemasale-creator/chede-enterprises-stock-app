@@ -232,10 +232,91 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 .chart .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) .1s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wall .scr,.wall.dark .sp,.wall.dark .ap,.stamp{opacity:1}.chart .draw{stroke-dashoffset:0}}
+/* ---------- Furniture: labels, A4 label sheet, photo add ---------- */
+.wall.fw .cats{grid-template-columns:repeat(5,1fr)}
+.wall.fw .cats button{padding:10px 2px 12px}
+.wall.fw .cats .n{font-size:24px}
+.wall.fw .cats .l{font-size:11px}
+.photoBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:180px;border:1.5px dashed var(--line2);border-radius:var(--r);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;font-size:17px}
+.photoBtn svg{width:36px;height:36px;color:var(--pri)}
+.photoBtn span{font-size:13px;color:var(--sub);font-weight:400;max-width:260px;text-align:center}
+.shot{width:100%;max-height:220px;object-fit:cover;border-radius:var(--r);display:block;border:1px solid var(--line)}
+.sugg{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.sugg button{flex:none;width:96px;border:1px solid var(--line2);background:var(--card);border-radius:var(--rc);padding:6px;text-align:left;cursor:pointer}
+.sugg button.on{border-color:var(--pri);box-shadow:0 0 0 2px rgba(245,165,36,.25)}
+.sugg img{width:100%;height:56px;object-fit:cover;border-radius:8px;display:block}
+.sugg small{display:block;font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sugg .new{display:grid;place-items:center;border-style:dashed;color:var(--sub);font-size:13px;min-height:84px;text-align:center}
+.thumb{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;background:var(--raised)}
+.copies{display:flex;align-items:center;gap:12px;margin:16px 0 8px}
+.copies button{width:48px;height:48px;border-radius:var(--rc);border:1px solid var(--line2);background:var(--card);font-size:22px;cursor:pointer}
+.copies b{min-width:28px;text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
+.paper{background:#fff;border-radius:10px;overflow:hidden}
+.paper .sc{transform-origin:top left}
+.proto{font-size:12px;color:var(--muted);text-align:center;margin:20px 0 0}
+.linkbtn{background:none;border:0;color:var(--priInk);font-weight:500;padding:12px 4px;cursor:pointer}
+.chips.sm .chip{min-height:34px;padding:6px 12px;font-size:14px}
+.serHead{display:flex;justify-content:space-between;align-items:baseline;margin:20px 4px 8px}
+.serHead b{font-size:15px;font-weight:600}
+.serHead span{font-size:13px;color:var(--sub)}
+
+/* The printed label: 139 x 99.1 mm, black on white. Main info on the left, small barcode standing on the right. */
+.label{width:139mm;height:99.1mm;background:#fff;color:#000;padding:3mm;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box;overflow:hidden}
+.label .frame{height:100%;border:.7mm solid #000;outline:.25mm solid #000;outline-offset:-1.6mm;display:grid;grid-template-columns:1fr 23mm;box-sizing:border-box}
+.label .main{padding:4.5mm 4mm 3.5mm 6mm;display:flex;flex-direction:column;min-width:0}
+.label .shop{display:flex;align-items:center;gap:2.5mm;font-size:3.2mm;font-weight:700;letter-spacing:1.1mm}
+.label .shop i{flex:1;height:.25mm;background:#000}
+.label .shop .tag{font-style:normal;font-weight:700;font-size:2.8mm;letter-spacing:.5mm;border:.3mm solid #000;border-radius:5mm;padding:.4mm 2.2mm}
+.label .series{margin-top:3.5mm;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:4mm;letter-spacing:.3mm}
+.label .series b{font-family:Arial,Helvetica,sans-serif;font-style:normal;font-weight:400;font-size:3.4mm;letter-spacing:.4mm}
+.label .model{font-family:Georgia,"Times New Roman",serif;font-variant-numeric:lining-nums;font-weight:700;font-size:7.4mm;line-height:1.08;margin-top:.6mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.label ul.bul{list-style:none;margin:2.6mm 0 0;padding:0;font-size:3.3mm;line-height:1.3}
+.label ul.bul li{position:relative;padding-left:3.6mm;margin:.55mm 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.label ul.bul li::before{content:'';position:absolute;left:.3mm;top:1.25mm;width:1.5mm;height:1.5mm;background:#000;transform:rotate(45deg)}
+.label .size{font-size:3.8mm;margin-top:1mm;letter-spacing:.2mm}
+.label .specs{margin-top:3mm;font-size:3.5mm}
+.label .specs div{display:flex;align-items:baseline;gap:1.5mm;padding:.9mm 0}
+.label .specs span{white-space:nowrap}
+.label .specs i{flex:1;border-bottom:.3mm dotted #000;transform:translateY(-.8mm)}
+.label .specs b{font-weight:700;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.label .foot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:3mm}
+.label .ccode{font-family:"Courier New",monospace;font-size:2.8mm;letter-spacing:.3mm}
+.label .mrp{background:#000;color:#fff;border-radius:1.5mm;padding:1.6mm 3.2mm 1.4mm;display:flex;align-items:baseline;gap:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.label .mrp small{font-size:3mm;font-weight:700;letter-spacing:.6mm}
+.label .mrp b{font-size:8mm;line-height:1;font-weight:700}
+.label .side{border-left:.3mm solid #000;display:flex;align-items:center;justify-content:center;gap:1.6mm;padding:5mm 0}
+.label .side svg{width:11mm;height:66mm;display:block}
+.label .side .code{writing-mode:vertical-rl;transform:rotate(180deg);font-family:"Courier New",monospace;font-weight:700;font-size:4mm;letter-spacing:.9mm;white-space:nowrap}
+/* A4 sheet with 4 labels of 99.1 x 139 mm (2 across, 2 down). The label is turned to stand upright. */
+.a4{position:relative;width:210mm;height:297mm;background:#fff;overflow:hidden}
+.a4 .slot{position:absolute;width:99.1mm;height:139mm;overflow:hidden}
+.a4 .slot .label{position:absolute;left:0;top:0;transform-origin:top left;transform:translate(99.1mm,0) rotate(90deg)}
+.a4.pv .slot{outline:.5mm dashed #c9c9c9;outline-offset:-.25mm}
+.a4.pv .slot.k-used{background:repeating-linear-gradient(45deg,#e4e4e4 0 3mm,#f4f4f4 3mm 6mm)}
+.a4.pv .slot .tagx{position:absolute;inset:0;display:grid;place-items:center;font:600 7mm Arial,sans-serif;color:#9a9a9a;text-align:center}
+.sheetWrap{position:relative;border-radius:10px;overflow:hidden;background:#fff}
+.sheetWrap .sc{transform-origin:top left}
+.sheetWrap .hit{position:absolute;border:0;background:transparent;cursor:pointer}
+.qa button:last-child:nth-child(odd){grid-column:1/-1}
+.row.sel{border-color:var(--pri);background:var(--priSoft)}
+.tick{width:24px;height:24px;border-radius:7px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center;font-size:15px;color:var(--onPri)}
+.row.sel .tick{background:var(--pri);border-color:var(--pri)}
+.stickyBar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));margin-top:12px;z-index:5}
+.secSw{margin:0 0 14px}
+#printArea{display:none}
+@media print{
+  html,body{background:#fff!important;min-height:0!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .a4{break-after:page;page-break-after:always}
+  #printArea .a4:last-child{break-after:auto;page-break-after:auto}
+}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="printArea"></div>
+<style id="pageSize">@page{size:A4 portrait;margin:0}</style>
 
 <div id="scanWrap" class="hidden">
   <div class="top"><b id="scanTitle">Scan</b><span id="scanCount" class="badge b-in hidden"></span><button class="iconbtn" data-act="scanClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -253,6 +334,7 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 <div id="toast" class="hidden"></div>
 <input id="labelFile" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="barcodeFile" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="furnFile" type="file" accept="image/*" capture="environment" class="hidden">
 
 <script>
 /* =========================================================
@@ -364,8 +446,8 @@ function nearSerial(s) {
 }
 function cleanModel(s) { return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 function can(p) { return !!(S.me && S.me.perms.indexOf(p) !== -1); }
-function catShort(c) { return c === 'Washing Machine' ? 'WM' : c; }
-function catPlural(c) { return c === 'TV' ? 'TVs' : c === 'Fridge' ? 'Fridges' : 'Washing machines'; }
+function catShort(c) { return c === 'Washing Machine' ? 'WM' : c === 'Other furniture' ? 'Other' : c; }
+function catPlural(c) { return c === 'TV' ? 'TVs' : c === 'Fridge' ? 'Fridges' : c === 'Washing Machine' ? 'Washing machines' : FPLURAL[c] || c; }
 function lastTouch(p) { var t = [p.added, p.updated, p.checked].filter(Boolean).map(function (d) { return d.getTime(); }); return t.length ? new Date(Math.max.apply(null, t)) : null; }
 function statusBadge(s) { var c = s === 'In Stock' ? 'b-in' : s === 'Sold' ? 'b-sold' : s === 'Damaged' ? 'b-dmg' : 'b-rtc'; return '<span class="badge ' + c + '">' + esc(s) + '</span>'; }
 
@@ -380,6 +462,7 @@ var IC = {
   box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -392,6 +475,7 @@ var IC = {
 var S = { token: localStorage.getItem('ss_token') || '', me: null, settings: null, pieces: [], models: [], staff: [], categories: ['TV', 'Fridge', 'Washing Machine'],
   byId: {}, bySerial: {}, modelMap: {}, byBarcode: {}, groups: {}, loadedAt: 0, writes: 0, raw: null, sig: '', changed: true };
 var NAV = [];                 // screen stack
+var SEC = localStorage.getItem('ss_sec') === 'furniture' ? 'furniture' : 'electronics'; // which section is shown
 var LEARN = ['size', 'type', 'variant', 'star', 'colour', 'mrp', 'country', 'other'];
 var DATE_KEYS = ['added', 'updated', 'checked', 'soldDate'];
 
@@ -490,12 +574,13 @@ function run(promise, text, okText) {
 
 /* ---------------- data ---------------- */
 function applyData(d) {
-  S.me = d.me; S.settings = d.settings; S.staff = d.staff || []; S.categories = d.categories || S.categories;
+  S.me = d.me; S.settings = d.settings; S.staff = d.staff || []; S.elecCats = d.categories || S.elecCats || S.categories;
+  S.furnTypes = d.furnTypes || []; S.designs = d.designs || [];
   S.invKeys = d.inv.keys; S.modKeys = d.models.keys;
-  S.pieces = d.inv.rows.map(rowToPiece);
+  S.allPieces = d.inv.rows.map(rowToPiece);
   S.models = d.models.rows.map(rowToModel);
   S.loadedAt = Date.now();
-  var sig = JSON.stringify([d.me, d.settings, d.inv, d.models, S.staff]);
+  var sig = JSON.stringify([d.me, d.settings, d.inv, d.models, S.staff, d.designs]);
   S.changed = sig !== S.sig; S.sig = sig;
   S.raw = { inv: d.inv, models: d.models };
   rebuild(); saveCache();
@@ -509,7 +594,7 @@ function saveCache() {
   cacheT = setTimeout(function () {
     if (!S.me || !S.raw) return;
     try {
-      var s = JSON.stringify({ at: S.loadedAt, me: S.me, settings: S.settings, staff: S.staff, categories: S.categories, inv: S.raw.inv, models: S.raw.models });
+      var s = JSON.stringify({ at: S.loadedAt, me: S.me, settings: S.settings, staff: S.staff, categories: S.elecCats, furnTypes: S.furnTypes, designs: S.designs, inv: S.raw.inv, models: S.raw.models });
       if (s.length > CACHE_MAX) clearCache(); else localStorage.setItem(CACHE_KEY, s);
     } catch (e) { clearCache(); }
   }, 50);
@@ -552,8 +637,8 @@ function rowToModel(r) {
 function upsertPieces(rows) {
   rows.forEach(function (r) {
     var p = rowToPiece(r);
-    var i = S.pieces.findIndex(function (x) { return x.id === p.id; });
-    if (i === -1) S.pieces.push(p); else S.pieces[i] = p;
+    var i = S.allPieces.findIndex(function (x) { return x.id === p.id; });
+    if (i === -1) S.allPieces.push(p); else S.allPieces[i] = p;
     rawPut(S.raw && S.raw.inv, r, function (x) { return String(x[0]) === p.id; });
   });
   rebuild(); saveCache();
@@ -583,16 +668,20 @@ function rebuild() {
   S.byId = {}; S.bySerial = {}; S.byTail = {}; S.modelMap = {}; S.byBarcode = {}; S.groups = {};
   S.byLook = {}; S.byGap = {}; S.bySwap = {}; S.lookList = [];
   var push = function (map, k, p) { (map[k] || (map[k] = [])).push(p); };
+  S.allPieces = S.allPieces || [];
+  S.categories = SEC === 'furniture' ? (S.furnTypes || []) : (S.elecCats || ['TV', 'Fridge', 'Washing Machine']);
+  S.pieces = S.allPieces.filter(inSec);
   buildBrandByModel();
   // library entries with a brand first, so a brand-less duplicate merges into them
   S.models.slice().sort(function (a, b) { return (a.brand ? 0 : 1) - (b.brand ? 0 : 1); }).forEach(function (m) {
+    if (SEC === 'furniture' || isFurn(m.category)) return;
     var k = pkey(m);
     if (!S.modelMap[k]) S.modelMap[k] = m;
     if (!m.brand) S.modelMap[mkey('', m.model)] = S.modelMap[k];
     String(m.barcodes || '').split(/[\s,]+/).filter(String).forEach(function (b) { S.byBarcode[b] = k; });
     if (!S.groups[k]) S.groups[k] = { key: k, brand: brandOf(m), model: m.model, category: m.category, size: m.size, m: S.modelMap[k], stock: [], damaged: [], sold: [], all: [] };
   });
-  S.pieces.forEach(function (p) {
+  S.allPieces.forEach(function (p) {
     S.byId[p.id] = p;
     if (p.serial) {
       S.bySerial[p.serial.toUpperCase()] = p; S.bySerial[cleanCode(p.serial)] = p; var tl = serialTail(p.serial); if (tl) S.byTail[tl] = p;
@@ -601,6 +690,7 @@ function rebuild() {
       push(S.byLook, lk, p); if (lk.length >= 8) S.lookList.push([lk, p]);
       if (lk.length >= 10) for (var j = 0; j < lk.length; j++) { push(S.byGap, lk.slice(0, j) + lk.slice(j + 1), p); push(S.bySwap, lk.slice(0, j) + '*' + lk.slice(j + 1), p); }
     }
+    if (!inSec(p)) return;
     var k = pkey(p);
     var g = S.groups[k] || (S.groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, m: S.modelMap[k] || null, stock: [], damaged: [], sold: [], all: [] });
     g.all.push(p);
@@ -640,7 +730,7 @@ function bgRefresh() {
 }
 function syncNote(t) { var el = $('sync'); el.textContent = t; el.classList.toggle('hidden', !t); }
 /* Someone is filling in a form: new data is loaded, but the screen is not redrawn (that would empty the form) */
-var FORM_SCREENS = ['sell', 'edit', 'modelEdit', 'add', 'staffEdit', 'settings', 'password'];
+var FORM_SCREENS = ['sell', 'edit', 'modelEdit', 'add', 'staffEdit', 'settings', 'password', 'fadd', 'fdesign'];
 function isTyping() {
   if (FORM_SCREENS.indexOf(cur().name) !== -1) return true;
   var el = document.activeElement;
@@ -690,6 +780,7 @@ window.addEventListener('popstate', function () {
 function cur() { return NAV[NAV.length - 1] || { name: 'home', p: {} }; }
 
 var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 'Add stock', sell: 'Sell', edit: 'Edit piece', modelEdit: 'Edit model',
+  fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design',
   list: 'Alerts', move: 'Move stock', check: 'Stock check', tally: 'Monthly tally', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
 
 function render() {
@@ -787,7 +878,8 @@ V.home = function () {
   var inStock = function (c) { return S.pieces.filter(function (p) { return p.status === 'In Stock' && p.category === c; }).length; };
   var now = new Date();
   var first = String(S.me.name).split(' ')[0];
-  var cats = S.categories.map(function (c) {
+  var fw = SEC === 'furniture', homeCats = fw ? S.categories.slice(0, 5) : S.categories;
+  var cats = homeCats.map(function (c) {
     return '<button data-act="openStock" data-v="' + esc(c) + '"><div class="n">' + inStock(c) + '</div><div class="l">' + esc(c === 'Washing Machine' ? 'Washers' : catPlural(c)) + '</div></button>';
   }).join('');
   var counts = {}; S.categories.forEach(function (c) { counts[c] = inStock(c); });
@@ -803,25 +895,29 @@ V.home = function () {
     ['dead', 'Dead stock', 'In stock over ' + S.settings.deadDays + ' days', a.dead.length, 'var(--warn)'],
     ['stale', 'Not updated', 'Untouched for ' + S.settings.staleDays + ' days', a.stale.length, 'var(--info)']
   ].filter(function (x) { return x[3] > 0; });
+  if (fw && LQ.queue.length) att.unshift(['labels', 'Labels waiting to print', 'On the label sheet', LQ.queue.length, 'var(--info)']);
   var attTotal = att.reduce(function (s, x) { return s + x[3]; }, 0);
   var attHtml = att.length
     ? '<div class="alist">' + att.map(function (x) {
+        if (x[0] === 'labels') return '<button data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
         return '<button data-go="list" data-p="' + attr({ kind: x[0] }) + '"><span class="dot" style="background:' + x[4] + '"></span>' +
           '<span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
       }).join('') + '</div>'
     : '<div class="alist"><div class="allgood">' + IC.check + 'Nothing needs attention</div></div>';
   var qa = [];
   if (can('sell')) qa.push('<button class="main" data-act="sellScan">' + IC.tag + 'Sell a piece</button>');
-  if (can('add')) qa.push('<button data-act="newAdd">' + IC.plus + 'Add stock</button>');
+  if (can('add')) qa.push('<button data-act="newAdd">' + (fw ? IC.camera + 'Add furniture' : IC.plus + 'Add stock') + '</button>');
   if (can('move')) qa.push('<button data-go="move">' + IC.move + 'Move stock</button>');
   if (can('check')) qa.push('<button data-go="check">' + IC.clip + 'Stock check</button>');
   if (can('tally')) qa.push('<button data-go="tally">' + IC.cal + 'Monthly tally</button>');
+  if (fw) qa.push('<button data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '">' + IC.print + 'Label sheet' + (LQ.queue.length ? ' · ' + LQ.queue.length : '') + '</button>');
   return '<div class="enter">' +
     '<div class="today"><span>' + DAYS[now.getDay()] + ', ' + now.getDate() + ' ' + MON[now.getMonth()] + '</span><span>' + esc(first) + ' · ' + esc(S.me.role) + '</span></div>' +
-    '<div class="wall">' + showroomWall(counts) + '<div class="cats">' + cats + '</div></div>' +
+    secSwitch() +
+    (fw ? '<div class="wall fw">' + furnitureWall(counts) + '<div class="cats">' + cats + '</div></div>' : '<div class="wall">' + showroomWall(counts) + '<div class="cats">' + cats + '</div></div>') +
     '<div class="sales"><div class="stat" data-act="todayReport">' + soldStat + '</div>' +
     '<div class="stat"><div class="n">' + addedToday.length + '</div><div class="l">Added today</div></div></div>' +
-    '<div class="search" data-act="openSearch" style="margin-top:12px">' + IC.search + '<span style="color:var(--muted)">Search model, serial or customer</span></div>' +
+    '<div class="search" data-act="openSearch" style="margin-top:12px">' + IC.search + '<span style="color:var(--muted)">' + (fw ? 'Search name, code or customer' : 'Search model, serial or customer') + '</span></div>' +
     '<div><h3>Needs attention' + (attTotal ? ' · ' + attTotal : '') + '</h3>' + attHtml + '</div>' +
     (qa.length ? '<div><h3>Quick actions</h3><div class="qa">' + qa.join('') + '</div></div>' : '') +
     (S.settings.hasGeminiKey || !can('settings') ? '' : '<div class="msg warn" style="margin-top:16px">Label photo reading is off: the Gemini key is not set. See the setup guide, step 4.</div>') +
@@ -902,7 +998,9 @@ V.stock = function (p) {
   if (p.reset) { ST.q = ''; delete p.reset; }
   var cats = ['All'].concat(S.categories);
   return '<div class="search">' + IC.search + '<input id="stQ" placeholder="Search model, serial, customer, ID" value="' + esc(ST.q) + '" autocomplete="off"></div>' +
-    '<div class="seg" style="margin-top:10px">' + cats.map(function (c) { return '<button class="' + (ST.cat === c ? 'on' : '') + '" data-act="stCat" data-v="' + esc(c) + '">' + esc(catShort(c)) + '</button>'; }).join('') + '</div>' +
+    (SEC === 'furniture'
+      ? '<div class="chips sm" style="margin-top:10px">' + cats.map(function (c) { return '<button class="chip' + (ST.cat === c ? ' on' : '') + '" data-act="stCat" data-v="' + esc(c) + '">' + esc(catShort(c)) + '</button>'; }).join('') + '</div>'
+      : '<div class="seg" style="margin-top:10px">' + cats.map(function (c) { return '<button class="' + (ST.cat === c ? 'on' : '') + '" data-act="stCat" data-v="' + esc(c) + '">' + esc(catShort(c)) + '</button>'; }).join('') + '</div>') +
     '<div class="grid2" style="margin-top:10px"><select class="in" id="stLoc"><option value="All">All locations</option>' + S.settings.locations.map(function (l) { return '<option ' + (ST.loc === l ? 'selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>' +
     '<select class="in" id="stStatus">' + ['In Stock', 'Damaged', 'Sold', 'Returned to Company', 'All'].map(function (s) { return '<option ' + (ST.status === s ? 'selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
     '<div id="stList" style="margin-top:12px"></div>';
@@ -977,15 +1075,20 @@ V.model = function (p) {
   if (Number(m.minQty) > 0) kv.push(['Min stock', esc(m.minQty)]);
   if (m.barcodes) kv.push(['Product barcode', '<span class="mono">' + esc(m.barcodes) + '</span>']);
   if (yes(m.discontinued)) kv.push(['Status', 'Discontinued (not re-ordering)']);
+  var fx = isFurn(cat) ? (g.stock[0] || g.all[0]) : null, fd = fx ? designOf(fx) : null;
+  if (fx) kv = furnKv(fx).filter(function (r) { return r[0] !== 'Code'; });
   var btns = '';
+  if (fx && can('add')) btns += '<button class="btn ghost" data-act="printModel" data-v="' + esc(p.key) + '">' + IC.print + 'Labels for all in stock</button>';
+  if (fd && can('library')) btns += '<button class="btn ghost" data-go="fdesign" data-p="' + attr({ no: fd.no, title: 'Edit design' }) + '">Edit MRP / NLC / specs</button>';
   if (can('add')) btns += '<button class="btn" data-act="addOfModel" data-v="' + esc(p.key) + '">' + IC.plus + 'Add pieces</button>';
   if (can('library') && g.m) btns += '<button class="btn ghost" data-go="modelEdit" data-p="' + attr({ key: p.key }) + '">Edit MRP / min stock</button>';
-  return '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
+  return (fd && fd.thumb ? '<img class="shot" src="' + fd.thumb + '" alt="" style="max-height:160px;margin-bottom:12px">' : '') + '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
     '<div class="grid3" style="margin:12px 0"><div class="stat"><div class="n">' + g.stock.length + '</div><div class="l">In stock</div></div>' +
     '<div class="stat"><div class="n">' + sold30 + '</div><div class="l">Sold in 30 days</div></div>' +
     '<div class="stat"><div class="n">' + g.damaged.length + '</div><div class="l">Damaged</div></div></div>' +
     (Object.keys(locs).length ? '<div class="chips" style="margin-bottom:12px">' + Object.keys(locs).map(function (l) { return '<span class="chip">' + esc(l) + ': <b>' + locs[l] + '</b></span>'; }).join('') + '</div>' : '') +
     '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
+    (fx ? specsBlock(fx.other) : '') +
     (btns ? '<div class="actions">' + btns + '</div>' : '') +
     '<h3>Pieces in stock (' + g.stock.length + ')</h3>' + (g.stock.slice().sort(function (a, b) { return a.added - b.added; }).map(pieceRow).join('') || '<div class="empty">None in stock.</div>') +
     (g.damaged.length ? '<h3>Damaged</h3>' + g.damaged.map(pieceRow).join('') : '') +
@@ -1034,7 +1137,10 @@ V.piece = function (p) {
   if (x.other) kv.push(['Other', esc(x.other)]);
   if (x.note) kv.push(['Notes', esc(x.note).replace(/ \|\| /g, '<br>')]);
   if (x.photo) kv.push(['Label photo', '<a href="' + esc(x.photo) + '" target="_blank">Open photo</a>']);
+  var furn = isFurn(cat);
+  if (furn) kv = furnKv(x).concat(kv.filter(function (r) { return ['Location', 'Added', 'Last change', 'Last checked', 'Sold', 'Price', 'Customer', 'Salesman', 'Notes'].indexOf(r[0]) !== -1; }));
   var a = [];
+  if (furn && can('add')) a.push('<button class="btn ghost wide" data-act="printLabel" data-v="' + esc(x.id) + '">' + IC.print + 'Print label</button>');
   var st = x.status;
   if (st === 'In Stock' && can('sell')) a.push('<button class="btn okb wide" data-go="sell" data-p="' + attr({ id: x.id }) + '">Sell this piece</button>');
   if ((st === 'In Stock' || st === 'Damaged') && can('move')) a.push('<button class="btn ghost" data-act="movePiece" data-v="' + esc(x.id) + '">Move</button>');
@@ -1049,8 +1155,10 @@ V.piece = function (p) {
   if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(pkey(x)) + '">Add another piece of this model</button>');
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' + statusBadge(st) + '<span class="badge b-cat">' + esc(cat) + '</span>' +
     (st === 'In Stock' ? '<span class="muted small">in stock ' + ageText(x.added) + '</span>' : '') + '</div>' +
+    (furn && designPhoto(x) ? '<img class="shot" src="' + designPhoto(x) + '" alt="" style="max-height:160px;margin:6px 0">' : '') +
     '<h2 style="margin:4px 0 12px">' + esc(brandOf(x) + ' ' + x.model) + '</h2>' +
     '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
+    (furn ? specsBlock(x.other) : '') +
     '<div class="actions">' + a.join('') + '</div>' +
     '<div style="margin-top:10px"><a class="small muted" data-go="model" data-p="' + attr({ key: pkey(x) }) + '" style="cursor:pointer;text-decoration:underline">See all pieces of this model</a></div>';
 };
@@ -1078,7 +1186,7 @@ function pieceAction(fn) {
     if (fn === 'customerReturn') args.damaged = extra === 'dmg';
     run(call(fn, args), 'Saving…', A.done).then(function (d) {
       if (fn === 'deletePiece') {
-        S.pieces = S.pieces.filter(function (x) { return x.id !== id; });
+        S.allPieces = S.allPieces.filter(function (x) { return x.id !== id; });
         if (S.raw) S.raw.inv.rows = S.raw.inv.rows.filter(function (r) { return String(r[0]) !== id; });
         rebuild(); saveCache(); back();
       } else { upsertPieces([d.piece]); render(); }
@@ -1147,6 +1255,7 @@ V.edit = function (p) {
   var cat = x.category;
   var f = ['brand', 'model', 'serial', 'size', 'type', 'variant'].concat(CAT[cat] && CAT[cat].star ? ['star'] : []).concat(['colour', 'mrp', 'mfg', 'country', 'other', 'note']);
   var lab = { brand: 'Brand', model: 'Model', serial: 'Serial' };
+  if (isFurn(cat)) { f = ['brand', 'model', 'size', 'type', 'colour', 'mrp', 'other', 'note']; lab = { brand: 'Series', model: 'Name', size: 'Size / seating', type: 'Material', colour: 'Colour', mrp: 'MRP', other: 'Specs (separate with |)', note: 'Note' }; }
   var html = '<label class="f"><span>Product type</span><select class="in" id="ed_category">' + S.categories.map(function (c) { return '<option ' + (c === cat ? 'selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
   html += f.map(function (k) { return inputField('ed_' + k, lab[k] || fieldLabel(cat, k), x[k], k); }).join('');
   if (x.status === 'Sold' && can('undo')) {
@@ -1904,15 +2013,17 @@ function saveCk() { localStorage.setItem('ss_check', JSON.stringify(CK)); }
 var CKC = 'All'; // product type chosen on the start screen of a stock check
 var CKL = ''; // place chosen on the start screen of a stock check
 function ckCat() { return CK && CK.cat && CK.cat !== 'All' ? CK.cat : ''; }
+function catIn(p, c) { return c === 'Furniture' ? isFurn(p.category) : c ? p.category === c : !isFurn(p.category); }
+function ckSendCat() { return CKC === 'All' && SEC === 'furniture' ? 'Furniture' : CKC; }
 function ckName() {
   var where = CK.location === 'All' ? 'all places' : CK.location;
   return ckCat() ? catPlural(ckCat()) + ' · ' + where : (CK.location === 'All' ? 'All places' : CK.location);
 }
 function ckInScope(p) {
   if (CK.mode === 'tally') return p.status === 'In Stock' || p.status === 'Damaged';
-  return p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location) && (!ckCat() || p.category === ckCat());
+  return p.status === 'In Stock' && (CK.location === 'All' || p.location === CK.location) && catIn(p, ckCat());
 }
-function ckExpected() { return S.pieces.filter(ckInScope); }
+function ckExpected() { return (S.allPieces || S.pieces).filter(ckInScope); }
 
 /* Shared stock check: every phone scans into the same check, kept in the Google Sheet.
    Scans wait in CK.pend until the server has them, so a weak signal loses nothing. */
@@ -2039,7 +2150,7 @@ V.check = function (p) {
     var total = Object.keys(counts).reduce(function (s, k) { return s + counts[k]; }, 0);
     return '<div class="msg info">Scan every piece that is really there. Several people can scan together: once one person starts, the others open Stock check and join the same check.</div>' +
       '<h3>Which product are you checking?</h3>' +
-      '<div class="seg">' + ['All'].concat(S.categories).map(function (c) { return '<button class="' + (CKC === c ? 'on' : '') + '" data-act="ckCat" data-v="' + esc(c) + '">' + esc(c === 'All' ? 'All' : catShort(c)) + '</button>'; }).join('') + '</div>' +
+      '<div class="' + (SEC === 'furniture' ? 'chips sm' : 'seg') + '">' + ['All'].concat(S.categories).map(function (c) { return '<button class="' + (SEC === 'furniture' ? 'chip' + (CKC === c ? ' on' : '') : (CKC === c ? 'on' : '')) + '" data-act="ckCat" data-v="' + esc(c) + '">' + esc(c === 'All' ? (SEC === 'furniture' ? 'All furniture' : 'All') : catShort(c)) + '</button>'; }).join('') + '</div>' +
       '<h3>Which place?</h3>' +
       '<select class="in" id="ckLoc">' + S.settings.locations.map(function (l) { return '<option value="' + esc(l) + '"' + (CKL === l ? ' selected' : '') + '>' + esc(l) + ' (' + (counts[l] || 0) + ')</option>'; }).join('') +
       '<option value="All"' + (CKL === 'All' ? ' selected' : '') + '>All places, kept separate (' + total + ')</option></select>' +
@@ -2107,11 +2218,11 @@ function ckCode(code) {
     var p = r.piece;
     if (CK.found[p.id]) return { kind: 'warn', text: p.serial + ' already counted' };
     if (ckInScope(p)) { ckFound(p); return { kind: 'ok', text: p.serial + ' · ' + p.brand + ' ' + p.model }; }
-    if (CK.mode !== 'tally' && ckCat() && p.category !== ckCat()) {
-      var wt = 'Saved as ' + p.category + ' in the app. If it is really a ' + ckCat() + ', fix its product type';
+    if (CK.mode !== 'tally' && !catIn(p, ckCat())) {
+      var wt = 'Saved as ' + p.category + ' in the app. If it is really a ' + (ckCat() || 'electronics item') + ', fix its product type';
       if (!CK.extra.some(function (e) { return e.code === p.serial; })) { var ex1 = { code: p.serial, why: wt + ' (' + p.brand + ' ' + p.model + ')' }; CK.extra.push(ex1); ckQueue(null, ex1); }
       saveCk();
-      return { kind: 'warn', text: p.serial + ': saved as ' + p.category + ', not ' + ckCat() };
+      return { kind: 'warn', text: p.serial + ': saved as ' + p.category + ', not ' + (ckCat() || 'electronics') };
     }
     var why = (CK.mode === 'tally' ? p.status === 'Damaged' : p.status !== 'In Stock') || p.status === 'Sold' || p.status === 'Returned to Company' ? 'Recorded as ' + p.status + (p.status === 'Sold' ? ' on ' + fmtD(p.soldDate) : '') : 'Recorded in ' + p.location;
     if (!CK.extra.some(function (e) { return e.code === p.serial; })) { var ex2 = { code: p.serial, why: why + ' (' + p.brand + ' ' + p.model + ')' }; CK.extra.push(ex2); ckQueue(null, ex2); }
@@ -2340,7 +2451,8 @@ AFTER.reports = function () {
 V.more = function () {
   var r = function (go, label, sub, act) { return '<button class="row" style="width:100%;text-align:left" ' + (act ? 'data-act="' + act + '"' : 'data-go="' + go + '"') + '><div class="grow"><b>' + label + '</b>' + (sub ? '<div class="muted small">' + sub + '</div>' : '') + '</div></button>'; };
   var h = '<div class="card" style="margin-bottom:14px"><b>' + esc(S.me.name) + '</b><div class="muted small">' + esc(S.me.role) + ' · ' + esc(S.me.mobile) + '</div></div>';
-  if (can('add')) h += r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
+  if (can('add')) h += SEC === 'furniture' ? r('', 'Add furniture', 'Photograph a piece, print its label', 'newAdd') : r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
+  if (SEC === 'furniture') h += '<button class="row" style="width:100%;text-align:left" data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><div class="grow"><b>Label sheet</b><div class="muted small">' + (LQ.queue.length ? LQ.queue.length + ' waiting to print' : 'Print labels, A4 sheet of 4') + '</div></div>' + IC.chev + '</button>';
   if (can('move')) h += r('move', 'Move stock', 'Showroom ↔ godown');
   if (can('check')) h += r('check', 'Stock check', 'Scan everything, find what is missing');
   if (can('tally')) h += r('tally', 'Monthly tally', 'Opening + added − sold = closing, checked by serial');
@@ -2451,8 +2563,16 @@ var ACT = {
   stCat: function (el) { ST.cat = el.dataset.v; render(); },
   todayReport: function () { if (can('reports')) { RP.tab = 'day'; RP.date = isoDay(new Date()); tab('reports'); } },
   listKind: function (el) { go('list', { kind: el.dataset.v }, true); },
-  newAdd: function () { go('add', { fresh: true }); },
+  newAdd: function () { if (SEC === 'furniture') { faNew(); go('fadd', { title: 'Add furniture' }); return; } go('add', { fresh: true }); },
   addOfModel: function (el) {
+    var fg = S.groups[el.dataset.v], fp = fg && isFurn(fg.category) ? (fg.stock[0] || fg.all[0]) : null;
+    if (fp) {
+      faNew(); FA.step = 'form'; FA.photo = ''; FA.ranked = [];
+      var dd = designOf(fp);
+      if (dd) faUse(dd); else { FA.ai = { type: fp.category, name: fp.model, size: fp.size, colour: fp.colour, material: fp.type, specs: specList(fp.other) }; faUse(null); FA.v.series = fp.brand; FA.v.mrp = fp.mrp; }
+      FA.v.location = fp.location || FA.v.location;
+      go('fadd', { title: 'Add furniture' }); return;
+    }
     var m = S.modelMap[el.dataset.v] || S.groups[el.dataset.v];
     newForm({ category: m.category, brand: m.brand, model: m.model });
     applyModel();
@@ -2580,8 +2700,8 @@ var ACT = {
   ckCat: function (el) { CKC = el.dataset.v; render(); },
   ckStart: function () {
     var loc = $('ckLoc') ? $('ckLoc').value : 'All'; CKL = loc;
-    run(call('checkStart', { location: loc, category: CKC }), 'Starting check…').then(function (st) {
-      var joined = st.active && (st.active.location !== loc || st.active.category !== CKC);
+    run(call('checkStart', { location: loc, category: ckSendCat() }), 'Starting check…').then(function (st) {
+      var joined = st.active && (st.active.location !== loc || st.active.category !== ckSendCat());
       ckFromState(st); CKLIVE = st; render();
       if (joined) toast('A check was already running, so you joined it', 'ok');
     });
@@ -2649,6 +2769,410 @@ var ACT = {
   scanTorch: function () { toggleTorch(); },
   scanPhoto: function () { $('barcodeFile').click(); }
 };
+
+/* =========================================================
+   FURNITURE SECTION
+   Furniture pieces are saved in the same Inventory as electronics (so selling, moving, damage, returns,
+   history, alerts and the tally work the same). The switch under the shop name shows one section at a time.
+   Furniture has no barcodes, so the app gives every piece its own code (SF-0001) and prints a label for it.
+   ========================================================= */
+function isFurn(c) { return (S.furnTypes || []).indexOf(c) !== -1; }
+function inSec(p) { return SEC === 'furniture' ? isFurn(p.category) : !isFurn(p.category); }
+function setSec(s) {
+  if (s === SEC) return;
+  SEC = s; localStorage.setItem('ss_sec', s);
+  ST.cat = 'All'; CKC = 'All'; rebuild(); tab('home');
+}
+function secSwitch() {
+  return '<div class="seg secSw">' + [['electronics', 'Electronics'], ['furniture', 'Furniture']].map(function (x) {
+    return '<button class="' + (SEC === x[0] ? 'on' : '') + '" data-act="setSec" data-v="' + x[0] + '">' + x[1] + '</button>';
+  }).join('') + '</div>';
+}
+var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Almari': 'Almaris', 'Bed': 'Beds', 'Tea table': 'Tea tables', 'Dining set': 'Dining sets', 'Other furniture': 'Other', 'Furniture': 'Furniture' };
+function designOf(p) { var no = p.variant || p.no; return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
+function specList(x) { return String(x || '').split(/\s*\|\s*|\n/).map(function (t) { return t.trim(); }).filter(String); }
+function designPhoto(p) { var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
+
+/* ---------- furniture wall on Home: showcase, sofa, almari, bed, tea table ---------- */
+function furnitureWall(n) {
+  var lit = function (c) { return (n[c] || 0) > 0 ? '' : ' opacity=".28"'; };
+  var spot = function (i, cx) {
+    return '<g class="sp" style="animation-delay:' + (0.4 + i * 0.3) + 's"><path d="M' + (cx - 9) + ' 0 L' + (cx + 9) + ' 0 L' + (cx + 56) + ' 236 L' + (cx - 56) + ' 236Z" fill="url(#fSpot)"/>' +
+      '<rect x="' + (cx - 11) + '" y="0" width="22" height="4" rx="2" fill="#2c2c2f"/></g>';
+  };
+  var shadow = function (cx, rx) { return '<ellipse cx="' + cx + '" cy="231" rx="' + rx + '" ry="5" fill="url(#fShadow)"/>'; };
+  var g = function (i, cat, body) { return '<g class="ap" style="animation-delay:' + (0.4 + i * 0.3) + 's"' + lit(cat) + '>' + body + '</g>'; };
+  return '<svg viewBox="0 0 600 360" role="img" aria-label="Furniture showroom: showcase, sofa, almari, bed and tea table">' +
+    '<defs>' +
+      '<linearGradient id="fWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18181a"/><stop offset="1" stop-color="#0e0e0f"/></linearGradient>' +
+      '<linearGradient id="fSpot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4dc" stop-opacity=".13"/><stop offset="1" stop-color="#fff4dc" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="fShadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="fWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3c24"/><stop offset=".5" stop-color="#7a5434"/><stop offset="1" stop-color="#55381f"/></linearGradient>' +
+      '<linearGradient id="fGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b4b5c"/><stop offset="1" stop-color="#161d26"/></linearGradient>' +
+    '</defs>' +
+    '<rect width="600" height="360" fill="url(#fWall)"/>' +
+    '<rect y="230" width="600" height="130" fill="#0b0b0c"/><rect y="230" width="600" height="1" fill="#ffffff" fill-opacity=".06"/>' +
+    spot(0, 60) + spot(1, 180) + spot(2, 300) + spot(3, 420) + spot(4, 540) +
+    /* Showcase / TV unit: low cabinet with glass side showcase */
+    g(0, 'Showcase', shadow(60, 52) +
+      '<rect x="12" y="150" width="26" height="80" rx="3" fill="url(#fWood)"/><rect x="16" y="156" width="18" height="66" rx="2" fill="url(#fGlass)"/>' +
+      '<rect x="18" y="176" width="14" height="1.5" fill="#9fb3c8" fill-opacity=".5"/><rect x="18" y="198" width="14" height="1.5" fill="#9fb3c8" fill-opacity=".5"/>' +
+      '<circle cx="25" cy="170" r="3" fill="#d9b56a"/><rect x="21" y="188" width="8" height="9" rx="1" fill="#b4573a"/>' +
+      '<rect x="40" y="198" width="70" height="32" rx="3" fill="url(#fWood)"/><rect x="40" y="198" width="70" height="3" rx="1.5" fill="#fff" fill-opacity=".1"/>' +
+      '<rect x="44" y="205" width="30" height="20" rx="1.5" fill="#4a301b"/><rect x="76" y="205" width="30" height="20" rx="1.5" fill="#4a301b"/>' +
+      '<rect x="56" y="214" width="6" height="2" rx="1" fill="#d6c3a5"/><rect x="88" y="214" width="6" height="2" rx="1" fill="#d6c3a5"/>' +
+      '<rect x="52" y="152" width="50" height="30" rx="2" fill="#060606" stroke="#2c2c2f"/><rect x="74" y="182" width="6" height="16" fill="#1d1d1f"/><rect x="66" y="196" width="22" height="2" fill="#2a2a2d"/>') +
+    /* Sofa */
+    g(1, 'Sofa', shadow(180, 58) +
+      '<rect x="132" y="168" width="96" height="36" rx="9" fill="#8a6a4f"/><rect x="132" y="168" width="96" height="6" rx="3" fill="#fff" fill-opacity=".08"/>' +
+      '<rect x="122" y="184" width="18" height="40" rx="7" fill="#7a5c43"/><rect x="220" y="184" width="18" height="40" rx="7" fill="#7a5c43"/>' +
+      '<rect x="139" y="198" width="40" height="16" rx="4" fill="#9a7859"/><rect x="181" y="198" width="40" height="16" rx="4" fill="#9a7859"/>' +
+      '<rect x="130" y="213" width="100" height="12" rx="3" fill="#5e4532"/>' +
+      '<rect x="145" y="178" width="17" height="15" rx="3" fill="#d9b56a" transform="rotate(-8 153 185)"/>' +
+      '<rect x="136" y="225" width="3" height="6" fill="#2a1d12"/><rect x="221" y="225" width="3" height="6" fill="#2a1d12"/>') +
+    /* Almari (wardrobe) */
+    g(2, 'Almari', shadow(300, 40) +
+      '<rect x="266" y="84" width="68" height="144" rx="4" fill="url(#fWood)"/><rect x="266" y="84" width="68" height="4" rx="2" fill="#fff" fill-opacity=".1"/>' +
+      '<rect x="270" y="92" width="29" height="128" rx="2" fill="#62422a"/><rect x="301" y="92" width="29" height="128" rx="2" fill="#62422a"/>' +
+      '<rect x="274" y="100" width="21" height="80" rx="2" fill="url(#fGlass)" fill-opacity=".9"/><path d="M277 104 L285 104 L278 130Z" fill="#fff" fill-opacity=".12"/>' +
+      '<rect x="295" y="140" width="2" height="16" rx="1" fill="#d6c3a5"/><rect x="303" y="140" width="2" height="16" rx="1" fill="#d6c3a5"/>' +
+      '<rect x="268" y="228" width="4" height="3" fill="#111"/><rect x="328" y="228" width="4" height="3" fill="#111"/>') +
+    /* Bed */
+    g(3, 'Bed', shadow(420, 60) +
+      '<rect x="372" y="150" width="96" height="62" rx="6" fill="url(#fWood)"/><rect x="380" y="158" width="80" height="40" rx="4" fill="#62422a"/>' +
+      '<rect x="362" y="196" width="116" height="18" rx="5" fill="#e6e1d6"/><rect x="362" y="196" width="116" height="4" rx="2" fill="#fff" fill-opacity=".5"/>' +
+      '<rect x="376" y="186" width="34" height="14" rx="6" fill="#f2eee6"/><rect x="430" y="186" width="34" height="14" rx="6" fill="#f2eee6"/>' +
+      '<path d="M420 200 L478 200 L478 214 L420 214Z" fill="#6f8fb0" fill-opacity=".85"/>' +
+      '<rect x="364" y="212" width="112" height="12" rx="3" fill="#4a301b"/>' +
+      '<rect x="368" y="224" width="4" height="7" fill="#2a1d12"/><rect x="468" y="224" width="4" height="7" fill="#2a1d12"/>') +
+    /* Tea table */
+    g(4, 'Tea table', shadow(540, 46) +
+      '<rect x="496" y="196" width="88" height="7" rx="3" fill="#7a5434"/><rect x="496" y="196" width="88" height="2" rx="1" fill="#fff" fill-opacity=".14"/>' +
+      '<rect x="504" y="203" width="72" height="6" rx="2" fill="#4a301b"/>' +
+      '<rect x="504" y="203" width="5" height="28" rx="1.5" fill="#55381f"/><rect x="571" y="203" width="5" height="28" rx="1.5" fill="#55381f"/>' +
+      '<rect x="508" y="218" width="64" height="3" rx="1" fill="#4a301b"/>' +
+      '<path d="M522 184 h12 l-2 12 h-8z" fill="#e9e6df"/><path d="M534 187 q6 1 0 7" stroke="#e9e6df" stroke-width="2" fill="none"/>' +
+      '<rect x="548" y="182" width="18" height="14" rx="2" fill="#3f7a4a"/><circle cx="557" cy="178" r="6" fill="#4f9a5c"/>') +
+  '</svg>';
+}
+
+/* ---------- photo helpers: small pictures and a fingerprint to recognise the same design again ---------- */
+function shrinkTo(img, max, q, limit) {
+  var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  for (var tries = 0; tries < 6; tries++) {
+    var s = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    var u = c.toDataURL('image/jpeg', q);
+    if (!limit || u.length <= limit) return u;
+    max = Math.round(max * .8); q = Math.max(.45, q - .08);
+  }
+  return '';
+}
+function fingerprint(img) {
+  var c = document.createElement('canvas'); c.width = 17; c.height = 16; var g = c.getContext('2d'); g.drawImage(img, 0, 0, 17, 16);
+  var d = g.getImageData(0, 0, 17, 16).data, bits = '';
+  for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var a = (y * 17 + x) * 4, b = a + 4; bits += (d[a] * .3 + d[a + 1] * .59 + d[a + 2] * .11) > (d[b] * .3 + d[b + 1] * .59 + d[b + 2] * .11) ? '1' : '0'; }
+  var c2 = document.createElement('canvas'); c2.width = 4; c2.height = 4; var g2 = c2.getContext('2d'); g2.drawImage(img, 0, 0, 4, 4);
+  var col = [].filter.call(g2.getImageData(0, 0, 4, 4).data, function (_, i) { return i % 4 !== 3; });
+  return bits + '|' + col.join(',');
+}
+function similarity(a, b) {
+  if (!a || !b) return 0;
+  var A = String(a).split('|'), B = String(b).split('|'); if (A.length < 2 || B.length < 2) return 0;
+  var same = 0, n = Math.min(A[0].length, B[0].length); for (var i = 0; i < n; i++) if (A[0][i] === B[0][i]) same++;
+  var ca = A[1].split(',').map(Number), cb = B[1].split(',').map(Number), diff = 0;
+  for (i = 0; i < ca.length; i++) diff += Math.abs(ca[i] - (cb[i] || 0));
+  return (same / (n || 1)) * .6 + (1 - diff / (ca.length * 255)) * .4;
+}
+
+/* ---------- the label: 139 x 99.1 mm, black on white. No cost price on it. ---------- */
+var BAR = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
+// Code 128-B standing upright: bars run across (scanners read it at any angle).
+function barcodeV(text) {
+  var v = [104]; for (var i = 0; i < text.length; i++) v.push(text.charCodeAt(i) - 32);
+  var s = 104; for (i = 1; i < v.length; i++) s += v[i] * i; v.push(s % 103, 106);
+  var pat = v.map(function (x) { return BAR[x]; }).join(''), total = 0; for (i = 0; i < pat.length; i++) total += +pat[i];
+  var q = 10, y = q, r = '';
+  for (i = 0; i < pat.length; i++) { var n = +pat[i]; if (i % 2 === 0) r += '<rect x="0" y="' + (total + q * 2 - y - n) + '" width="10" height="' + n + '"/>'; y += n; }
+  return '<svg viewBox="0 0 10 ' + (total + q * 2) + '" preserveAspectRatio="none" fill="#000">' + r + '</svg>';
+}
+function costCode(n) { var k = 'KRISHNAMBT'; n = Number(n); return n > 0 ? String(Math.round(n / 100)).split('').map(function (d) { return k[+d]; }).join('') : ''; }
+function labelHTML(p) {
+  var d = designOf(p) || {}, specs = specList(p.other);
+  if (!specs.length) specs = [p.type, p.colour].filter(Boolean);
+  return '<div class="label"><div class="frame"><div class="main">' +
+    '<div class="shop">' + esc(String(S.settings.shopName || '').toUpperCase()) + '<i></i><em class="tag">' + esc(p.category).toUpperCase() + '</em></div>' +
+    '<div class="series">' + [p.brand ? esc(p.brand) + ' series' : '', p.variant ? '<b>' + esc(p.variant) + '</b>' : ''].filter(Boolean).join(' · ') + '&nbsp;</div>' +
+    '<div class="model">' + esc(p.model) + '</div>' +
+    (p.size ? '<div class="size">' + esc(p.size) + '</div>' : '') +
+    '<ul class="bul">' + specs.slice(0, 6).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+    '<div class="foot"><span class="ccode">' + esc(costCode(d.nlc)) + '</span>' + (p.mrp ? '<span class="mrp"><small>MRP</small><b>' + money(p.mrp) + '</b></span>' : '') + '</div>' +
+    '</div><div class="side">' + barcodeV(p.id) + '<span class="code">' + esc(p.id) + '</span></div></div></div>';
+}
+function fitPaper() {
+  document.querySelectorAll('.paper').forEach(function (w) {
+    var sc = w.querySelector('.sc'), lab = sc && sc.firstElementChild; if (!lab) return;
+    var s = w.clientWidth / lab.offsetWidth; sc.style.transform = 'scale(' + s + ')'; w.style.height = (lab.offsetHeight * s) + 'px';
+  });
+}
+
+/* ---------- label sheet: A4 with 4 labels (2 across, 2 down). Spots already used are skipped. ---------- */
+var LQ = (function () { try { return JSON.parse(localStorage.getItem('ss_labels')) || null; } catch (e) { return null; } })() || { queue: [], used: [false, false, false, false] };
+var SLOT_POS = [[4.65, 9.5], [106.25, 9.5], [4.65, 148.5], [106.25, 148.5]]; // mm from the sheet's top-left
+function saveLQ() { try { localStorage.setItem('ss_labels', JSON.stringify(LQ)); } catch (e) {} }
+function queueLabels(ids) { ids.forEach(function (id) { LQ.queue.push(id); }); saveLQ(); }
+function sheetPages() {
+  var q = LQ.queue.filter(function (id) { return S.byId[id]; }), pages = [], first = true;
+  while (q.length || first) {
+    pages.push([0, 1, 2, 3].map(function (i) {
+      if (first && LQ.used[i]) return { kind: 'used' };
+      return q.length ? { kind: 'label', id: q.shift() } : { kind: 'empty' };
+    }));
+    first = false;
+  }
+  return pages;
+}
+function a4HTML(page, preview) {
+  return '<div class="a4' + (preview ? ' pv' : '') + '">' + page.map(function (s, i) {
+    var p = s.kind === 'label' ? S.byId[s.id] : null;
+    var inner = p ? labelHTML(p) : preview ? '<div class="tagx">' + (s.kind === 'used' ? 'Already used' : 'Empty') + '</div>' : '';
+    return '<div class="slot k-' + s.kind + '" style="left:' + SLOT_POS[i][0] + 'mm;top:' + SLOT_POS[i][1] + 'mm">' + inner + '</div>';
+  }).join('') + '</div>';
+}
+function fitSheets() {
+  document.querySelectorAll('.sheetWrap').forEach(function (w) {
+    var sc = w.querySelector('.sc'), pg = sc.firstElementChild, s = w.clientWidth / pg.offsetWidth;
+    sc.style.transform = 'scale(' + s + ')'; w.style.height = (pg.offsetHeight * s) + 'px';
+    w.querySelectorAll('.hit').forEach(function (h) {
+      var i = +h.dataset.v; h.style.left = (SLOT_POS[i][0] / 210 * 100) + '%'; h.style.top = (SLOT_POS[i][1] / 297 * 100) + '%';
+      h.style.width = (99.1 / 210 * 100) + '%'; h.style.height = (139 / 297 * 100) + '%';
+    });
+  });
+}
+function printSheet() {
+  if (!LQ.queue.length) { toast('No labels waiting'); return; }
+  $('printArea').innerHTML = sheetPages().map(function (pg) { return a4HTML(pg, false); }).join('');
+  setTimeout(function () {
+    try { window.print(); } catch (e) { toast('This phone could not open printing here. Open the app in Chrome and try again.', 'bad'); return; }
+    setTimeout(function () {
+      ask({ title: 'Did the labels print correctly?', text: 'If yes, they are cleared from the sheet and the app remembers which stickers are left.', ok: 'Yes, printed' }).then(function (ok) {
+        if (!ok) return;
+        var pages = sheetPages(), last = pages[pages.length - 1], n = LQ.queue.length;
+        LQ.used = last.map(function (s) { return s.kind !== 'empty'; });
+        if (LQ.used.every(Boolean)) LQ.used = [false, false, false, false];
+        LQ.queue = []; saveLQ(); render();
+        toast(n + (n === 1 ? ' label' : ' labels') + ' printed', 'ok');
+      });
+    }, 400);
+  }, 80);
+}
+V.fsheet = function () {
+  var pages = sheetPages(), free = LQ.used.filter(function (u) { return !u; }).length, n = LQ.queue.filter(function (id) { return S.byId[id]; }).length;
+  var counts = {}, order = []; LQ.queue.forEach(function (id) { if (!S.byId[id]) return; if (!counts[id]) order.push(id); counts[id] = (counts[id] || 0) + 1; });
+  var list = order.map(function (id) {
+    var p = S.byId[id], ph = designPhoto(p);
+    return '<div class="row" style="cursor:default">' + (ph ? '<img class="thumb" src="' + ph + '" alt="">' : '') + '<div class="grow"><b class="mono">' + esc(id) + '</b><div class="small">' + esc(p.model) + (p.size ? ' · ' + esc(p.size) : '') + '</div></div>' +
+      '<div class="copies" style="margin:0;gap:6px"><button data-act="lqLess" data-v="' + esc(id) + '">−</button><b>' + counts[id] + '</b><button data-act="lqMore" data-v="' + esc(id) + '">+</button></div></div>';
+  }).join('');
+  return '<p class="small muted" style="margin:0 4px 12px">A4 sheet, 4 stickers. ' + (n ? n + (n === 1 ? ' label' : ' labels') + ' waiting · ' + pages.length + (pages.length === 1 ? ' sheet' : ' sheets') : 'No labels waiting') + '</p>' +
+    pages.map(function (pg, k) {
+      return (pages.length > 1 ? '<h3 style="margin-top:' + (k ? 20 : 0) + 'px">Sheet ' + (k + 1) + (k ? ' · new sheet' : ' · the one in the printer') + '</h3>' : '') +
+        '<div class="sheetWrap"><div class="sc">' + a4HTML(pg, true) + '</div>' +
+        (k === 0 ? [0, 1, 2, 3].map(function (i) { return '<button class="hit" data-act="lqUsed" data-v="' + i + '" aria-label="Spot ' + (i + 1) + '"></button>'; }).join('') : '') + '</div>';
+    }).join('') +
+    '<p class="tiny muted" style="margin:8px 4px 0">Tap a spot on the first sheet to mark that sticker as already used. ' + free + ' of 4 free.</p>' +
+    (list ? '<h3>Waiting to print</h3>' + list : '') +
+    '<div class="stickyBar"><button class="btn block" data-act="lqPrint"' + (n ? '' : ' disabled') + '>' + IC.print + 'Print ' + (pages.length > 1 ? pages.length + ' sheets' : 'sheet') + '</button></div>' +
+    '<p class="tiny muted" style="margin:12px 4px 0">In the print screen choose A4 and scale 100% (actual size), not "fit to page". Try plain paper first to check the stickers line up.</p>';
+};
+AFTER.fsheet = function () { fitSheets(); };
+
+/* ---------- add furniture: photo → AI fills it in → check → save → labels ---------- */
+var FA = null; // the furniture form being filled
+var FIELDS_F = ['series', 'name', 'size', 'colour', 'material', 'specs', 'nlc', 'mrp'];
+function faNew() { FA = { step: 'photo', v: { type: 'Sofa', location: S.settings.locations[0], qty: 1 }, design: null, ranked: [] }; }
+function faRead() { // keep what was typed before the screen is drawn again
+  if (!FA || FA.step !== 'form') return;
+  FIELDS_F.forEach(function (k) { var el = $('fa_' + k); if (el) FA.v[k] = k === 'specs' ? el.value.split('\n') : el.value; });
+}
+function faUse(d) {
+  FA.design = d || null;
+  var src = d ? { type: d.type, series: d.series, name: d.name, size: d.size, colour: d.colour, material: d.material, specs: specList(d.specs), nlc: d.nlc, mrp: d.mrp } : FA.ai || {};
+  ['type', 'series', 'name', 'size', 'colour', 'material', 'nlc', 'mrp'].forEach(function (k) { FA.v[k] = src[k] == null ? (k === 'type' ? 'Sofa' : '') : src[k]; });
+  if (!d && !FA.v.series && FA.keepSeries) FA.v.series = FA.keepSeries;
+  FA.v.specs = (src.specs || []).slice();
+  if (!isFurn(FA.v.type)) FA.v.type = 'Other furniture';
+}
+function seriesList() { var s = {}; (S.designs || []).forEach(function (d) { if (d.series) s[d.series] = 1; }); return Object.keys(s).sort(); }
+V.fadd = function () {
+  if (!FA) faNew();
+  if (FA.step === 'photo') {
+    return '<button class="photoBtn" data-act="faPhoto">' + IC.camera + 'Take photo of the piece<span>The app reads the photo and fills in the name, details and rate. Same design again? It fills in by itself.</span></button>' +
+      '<div style="text-align:center;margin-top:8px"><button class="linkbtn" data-act="faNoPhoto">No photo, type it in</button></div>' +
+      (S.settings.hasGeminiKey ? '' : '<div class="msg warn" style="margin-top:12px">Photo reading is off: the Gemini key is not set. You can still type the details.</div>');
+  }
+  var v = FA.v, lib = can('library');
+  var inp = function (k, label, ph, num) { return '<label class="f"><span>' + label + '</span><input class="in" id="fa_' + k + '"' + (num ? ' inputmode="numeric"' : '') + ' value="' + esc(v[k] == null ? '' : v[k]) + '" placeholder="' + esc(ph) + '" autocomplete="off"></label>'; };
+  var sugg = FA.ranked.slice(0, 3).map(function (o, i) {
+    return '<button class="' + (FA.design === o.d ? 'on' : '') + '" data-act="faPick" data-v="' + i + '">' + (o.d.thumb ? '<img src="' + o.d.thumb + '" alt="">' : '') + '<small>' + esc(o.d.no) + ' · ' + esc(o.d.name) + '</small></button>';
+  }).join('') + '<button class="new' + (!FA.design ? ' on' : '') + '" data-act="faPick" data-v="-1">New design</button>';
+  var ser = seriesList();
+  var msg = FA.err ? '<div class="msg warn">AI could not read it (' + esc(FA.err) + '). ' + (FA.design ? 'Matched by photo.' : 'Please type the details.') + '</div>' : '';
+  msg += FA.design ? '<div class="msg ok">Same as your design <b>' + esc(FA.design.no) + ' · ' + esc(FA.design.name) + '</b>. Check and save.</div>'
+    : FA.photo ? '<div class="msg info">New design. ' + (FA.via ? 'AI filled the name and specs. ' : '') + 'Check them, add series and MRP once: next time it fills itself.</div>' : '';
+  return (FA.photo ? '<img class="shot" src="' + FA.photo + '" alt="">' : '') + msg +
+    (FA.ranked.length ? '<h3 style="margin-top:4px">Closest saved designs</h3><div class="sugg">' + sugg + '</div>' : '') +
+    '<label class="f"><span>Type</span></label><div class="chips sm">' + S.furnTypes.map(function (c) { return '<button class="chip' + (v.type === c ? ' on' : '') + '" data-act="faType" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+    inp('series', 'Series (supplier or collection)', 'e.g. Royal') +
+    (ser.length ? '<div class="chips sm" style="margin-top:8px">' + ser.slice(0, 12).map(function (s) { return '<button class="chip' + (v.series === s ? ' on' : '') + '" data-act="faSeries" data-v="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>' : '') +
+    (FA.design ? '<p class="small muted" style="margin:12px 4px 0">Design <b class="mono">' + esc(FA.design.no) + '</b></p>' : '') +
+    inp('name', 'Name', 'Brown velvet L-shape sofa') +
+    '<div class="grid2">' + inp('size', 'Size / seating', '3+1+1') + inp('colour', 'Colour', 'Grey') + '</div>' +
+    inp('material', 'Material', 'Fabric') +
+    '<label class="f"><span>Specs for the label (one per line)</span><textarea class="in" id="fa_specs" rows="6" placeholder="Soft velvet upholstery">' + esc((v.specs || []).join('\n')) + '</textarea></label>' +
+    '<div class="grid2">' + (lib ? inp('nlc', 'NLC (cost, not printed)', '28000', 1) : '') + inp('mrp', 'MRP (₹)', '45000', 1) + '</div>' +
+    '<label class="f"><span>Location</span></label><div class="chips">' + S.settings.locations.map(function (l) { return '<button class="chip' + (v.location === l ? ' on' : '') + '" data-act="faLoc" data-v="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
+    '<label class="f"><span>How many pieces of this design?</span></label><div class="copies"><button data-act="faQty" data-v="-1">−</button><b>' + v.qty + '</b><button data-act="faQty" data-v="1">+</button><span class="small muted">each gets its own code and label</span></div>' +
+    '<div id="faErr"></div>' +
+    '<button class="btn okb block" style="margin-top:16px" data-act="faSave">Save ' + (v.qty > 1 ? v.qty + ' pieces' : '') + ' and make label' + (v.qty > 1 ? 's' : '') + '</button>' +
+    '<button class="btn line block" style="margin-top:8px" data-act="faRetake">' + (FA.photo ? 'Retake photo' : 'Take a photo instead') + '</button>';
+};
+function faPhotoFile(file) {
+  var url = URL.createObjectURL(file), im = new Image();
+  busy(true, 'Reading photo…');
+  im.onload = function () {
+    URL.revokeObjectURL(url);
+    var fp = fingerprint(im);
+    if (!FA) faNew();
+    FA.keepSeries = FA.keepSeries || '';
+    FA.step = 'form'; FA.err = ''; FA.via = '';
+    FA.photo = shrinkTo(im, 640, .75);
+    FA.thumb = shrinkTo(im, 120, .6, 12000);
+    FA.aiPhoto = shrinkTo(im, 384, .6, 45000);
+    FA.fp = fp;
+    FA.ranked = (S.designs || []).map(function (d) { return { d: d, sc: similarity(fp, d.fp) }; }).sort(function (a, b) { return b.sc - a.sc; });
+    FA.ai = { type: 'Sofa', specs: [] };
+    var done = function () { busy(false); clearInterval(tick); if (cur().name !== 'fadd') go('fadd', {}); else render(); window.scrollTo(0, 0); };
+    var bySight = function () { faUse(FA.ranked.length && FA.ranked[0].sc >= .93 ? FA.ranked[0].d : null); };
+    var t0 = Date.now(), tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); $('busyText').textContent = 'Reading photo… ' + s + 's' + aiSlowNote(s); }, 1000);
+    if (!S.settings.hasGeminiKey && !S.settings.hasGroqKey) { bySight(); done(); return; }
+    var big = shrinkTo(im, 1024, .8);
+    askAI('readFurniture', { base64: big.split(',')[1], near: FA.ranked.slice(0, 12).map(function (o) { return o.d.no; }) }).then(function (r) {
+      FA.via = r.via;
+      FA.ai = { type: r.type, name: r.name, size: r.size, colour: r.colour, material: r.material, specs: r.specs || [] };
+      var m = r.match ? (S.designs || []).filter(function (d) { return d.no === r.match; })[0] : null;
+      if (m) FA.ranked = [{ d: m, sc: 1 }].concat(FA.ranked.filter(function (o) { return o.d !== m; }));
+      faUse(m || null); done();
+    }, function (e) { FA.err = String(e.message || e).slice(0, 140); bySight(); done(); });
+  };
+  im.onerror = function () { URL.revokeObjectURL(url); busy(false); toast('Could not open that photo.', 'bad'); };
+  im.src = url;
+}
+function faSave() {
+  faRead();
+  var v = FA.v, err = [];
+  if (!isFurn(v.type)) err.push('type');
+  if (!String(v.name || '').trim()) err.push('name');
+  if (!(Number(String(v.mrp || '').replace(/[^\d.]/g, '')) > 0)) err.push('MRP');
+  if (err.length) { $('faErr').innerHTML = '<div class="msg bad">Please fill: ' + err.join(', ') + '.</div>'; return; }
+  var d = FA.design;
+  var payload = {
+    design: { no: d ? d.no : '', type: v.type, series: v.series, name: v.name, size: v.size, colour: v.colour, material: v.material, specs: (v.specs || []).filter(function (x) { return String(x).trim(); }), nlc: v.nlc, mrp: v.mrp },
+    qty: v.qty, location: v.location, fp: FA.fp || '', thumb: FA.thumb || '', aiPhoto: FA.aiPhoto || ''
+  };
+  run(call('addFurniture', payload), 'Saving…').then(function (r) {
+    var i = (S.designs || []).findIndex(function (x) { return x.no === r.design.no; });
+    if (i === -1) S.designs.push(r.design); else S.designs[i] = r.design;
+    upsertPieces(r.added);
+    var ids = r.added.map(function (row) { return String(row[0]); });
+    queueLabels(ids);
+    FA = { step: 'photo', v: { type: v.type, location: v.location, qty: 1 }, design: null, ranked: [], keepSeries: v.series };
+    go('fsaved', { ids: ids, title: 'Label ready' }, true);
+  });
+}
+V.fsaved = function (p) {
+  var x = S.byId[(p.ids || [])[0]];
+  if (!x) return '<div class="empty">Saved. Tap refresh.</div>';
+  var n = LQ.queue.length;
+  return '<div class="msg ok">Saved as <b class="mono">' + esc(p.ids.join(', ')) + '</b> · label' + (p.ids.length > 1 ? 's' : '') + ' added to the sheet (' + n + ' waiting)</div>' +
+    '<button class="btn block" data-act="faAnother">' + IC.camera + 'Add another product</button>' +
+    '<div class="grid2" style="margin-top:8px"><button class="btn ghost" data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '">' + IC.print + 'Print · ' + n + '</button><button class="btn ghost" data-act="tab" data-v="home">Done</button></div>' +
+    '<h3>Label</h3><div class="paper"><div class="sc">' + labelHTML(x) + '</div></div>' +
+    '<p class="tiny muted" style="margin:8px 4px 0">The cost (NLC) is not printed, only a code for it.</p>';
+};
+AFTER.fsaved = function () { fitPaper(); };
+
+/* ---------- edit a design (MRP, NLC, specs): the pieces in stock follow ---------- */
+V.fdesign = function (p) {
+  var d = (S.designs || []).filter(function (x) { return x.no === p.no; })[0];
+  if (!d) return '<div class="empty">Design not found. Tap refresh.</div>';
+  var inp = function (k, label, val, num) { return '<label class="f"><span>' + label + '</span><input class="in" id="fd_' + k + '"' + (num ? ' inputmode="numeric"' : '') + ' value="' + esc(val == null ? '' : val) + '" autocomplete="off"></label>'; };
+  return (d.thumb ? '<img class="shot" src="' + d.thumb + '" alt="" style="max-height:160px">' : '') +
+    '<h2 style="margin:12px 0 4px">' + esc(d.name) + '</h2><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) + ' series' : '') + (d.size ? ' · ' + esc(d.size) : '') + '</div>' +
+    '<div class="grid2">' + inp('mrp', 'MRP (₹)', d.mrp, 1) + inp('nlc', 'NLC (cost)', d.nlc, 1) + '</div>' +
+    '<div class="grid2">' + inp('colour', 'Colour', d.colour) + inp('material', 'Material', d.material) + '</div>' +
+    '<label class="f"><span>Specs for the label (one per line)</span><textarea class="in" id="fd_specs" rows="6">' + esc(specList(d.specs).join('\n')) + '</textarea></label>' +
+    '<div class="muted small" style="margin-top:8px">Pieces of this design still in the shop get the new MRP and specs. Print their labels again after.</div>' +
+    '<button class="btn block" style="margin-top:16px" data-act="fdSave" data-v="' + esc(d.no) + '">Save</button>';
+};
+
+/* small furniture parts used by the existing Home, Stock, Model and Piece screens */
+function furnKv(x) {
+  var d = designOf(x) || {}, kv = [['Code', '<b class="mono">' + esc(x.id) + '</b>']];
+  if (x.variant) kv.push(['Design', '<span class="mono">' + esc(x.variant) + '</span>']);
+  if (x.brand) kv.push(['Series', esc(x.brand)]);
+  kv.push(['Name', esc(x.model)], ['Type', esc(x.category)]);
+  if (x.size) kv.push(['Size / seating', esc(x.size)]);
+  if (x.type) kv.push(['Material', esc(x.type)]);
+  if (x.colour) kv.push(['Colour', esc(x.colour)]);
+  if (x.mrp) kv.push(['MRP', money(x.mrp)]);
+  if (can('library') && d.nlc) kv.push(['NLC', money(d.nlc)]);
+  return kv;
+}
+function specsBlock(other) {
+  var s = specList(other);
+  return s.length ? '<div class="card" style="margin-top:10px"><b>Specs</b><ul style="margin:8px 0 0;padding-left:20px;line-height:1.7">' + s.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '';
+}
+
+Object.assign(ACT, {
+  setSec: function (el) { setSec(el.dataset.v); },
+  faPhoto: function () { $('furnFile').click(); },
+  faNoPhoto: function () { FA.step = 'form'; FA.photo = ''; FA.ranked = []; FA.ai = { type: 'Sofa', specs: [] }; faUse(null); render(); },
+  faRetake: function () { faRead(); FA.step = 'photo'; render(); $('furnFile').click(); },
+  faPick: function (el) { faRead(); var i = Number(el.dataset.v); faUse(i < 0 ? null : FA.ranked[i].d); render(); },
+  faType: function (el) { faRead(); FA.v.type = el.dataset.v; render(); },
+  faSeries: function (el) { faRead(); FA.v.series = el.dataset.v; render(); },
+  faLoc: function (el) { faRead(); FA.v.location = el.dataset.v; render(); },
+  faQty: function (el) { faRead(); FA.v.qty = Math.max(1, Math.min(20, FA.v.qty + Number(el.dataset.v))); render(); },
+  faSave: faSave,
+  faAnother: function () { var keep = FA ? FA.keepSeries : ''; faNew(); FA.keepSeries = keep; go('fadd', { title: 'Add furniture' }, true); $('furnFile').click(); },
+  lqMore: function (el) { LQ.queue.push(el.dataset.v); saveLQ(); render(); },
+  lqLess: function (el) { var i = LQ.queue.lastIndexOf(el.dataset.v); if (i > -1) LQ.queue.splice(i, 1); saveLQ(); render(); },
+  lqUsed: function (el) {
+    var i = Number(el.dataset.v);
+    LQ.used[i] = !LQ.used[i];
+    if (LQ.used.every(Boolean)) { LQ.used = [false, false, false, false]; toast('All 4 used: starting a fresh sheet'); }
+    saveLQ(); render();
+  },
+  lqPrint: function () { printSheet(); },
+  printLabel: function (el) { queueLabels([el.dataset.v]); go('fsheet', { title: 'Label sheet' }); toast('Added to the label sheet', 'ok'); },
+  printModel: function (el) {
+    var g = S.groups[el.dataset.v]; if (!g || !g.stock.length) { toast('None in stock'); return; }
+    queueLabels(g.stock.map(function (x) { return x.id; })); go('fsheet', { title: 'Label sheet' });
+  },
+  fdSave: function (el) {
+    var f = { mrp: $('fd_mrp').value, nlc: $('fd_nlc').value, colour: $('fd_colour').value, material: $('fd_material').value, specs: $('fd_specs').value.split('\n') };
+    run(call('saveDesign', { no: el.dataset.v, fields: f }), 'Saving…', 'Saved').then(function (r) {
+      var i = S.designs.findIndex(function (x) { return x.no === r.design.no; }); if (i > -1) S.designs[i] = r.design;
+      if (r.pieces.length) upsertPieces(r.pieces); else saveCache();
+      back();
+    });
+  }
+});
+$('furnFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; if (f) faPhotoFile(f); });
+window.addEventListener('resize', function () { fitPaper(); fitSheets(); });
+
 
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-act],[data-go]');
