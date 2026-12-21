@@ -1036,7 +1036,7 @@ function stockList() {
   var groups = {};
   list.forEach(function (p) {
     var k = pkey(p);
-    var g = groups[k] || (groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, n: 0, locs: {} });
+    var g = groups[k] || (groups[k] = { key: k, brand: brandOf(p), model: p.model, category: p.category, size: p.size, n: 0, locs: {}, img: thumbImg(p) });
     g.n++; g.locs[p.location] = (g.locs[p.location] || 0) + 1;
   });
   var gl = Object.keys(groups).map(function (k) { return groups[k]; }).sort(function (a, b) { return (a.brand + a.model).localeCompare(b.brand + b.model); });
@@ -1044,7 +1044,7 @@ function stockList() {
     html += '<div class="muted small" style="margin:4px 2px 8px">' + list.length + ' pieces · ' + gl.length + ' models</div>';
     html += gl.map(function (g) {
       var locs = Object.keys(g.locs).map(function (l) { return esc(l) + ' ' + g.locs[l]; }).join(' · ');
-      return '<div class="row" data-go="model" data-p="' + attr({ key: g.key }) + '"><div class="grow"><b>' + esc(g.brand + ' ' + g.model) + '</b>' +
+      return '<div class="row" data-go="model" data-p="' + attr({ key: g.key }) + '">' + g.img + '<div class="grow"><b>' + esc(g.brand + ' ' + g.model) + '</b>' +
         '<div class="muted small">' + esc(catShort(g.category)) + (g.size ? ' · ' + esc(g.size) : '') + ' · ' + locs + '</div></div><div class="count">' + g.n + '</div></div>';
     }).join('');
   }
@@ -1054,7 +1054,7 @@ function stockList() {
 function pieceRow(p) {
   var sub = esc(p.id) + ' · ' + esc(p.location || '-') + ' · ';
   sub += p.status === 'Sold' ? 'sold ' + fmtD(p.soldDate) + (p.customer ? ' to ' + esc(p.customer) : '') : 'in stock ' + ageText(p.added);
-  return '<div class="row" data-go="piece" data-p="' + attr({ id: p.id }) + '"><div class="grow"><b class="mono">' + esc(p.serial) + '</b>' +
+  return '<div class="row" data-go="piece" data-p="' + attr({ id: p.id }) + '">' + thumbImg(p) + '<div class="grow"><b class="mono">' + esc(p.serial) + '</b>' +
     '<div class="muted small">' + esc(brandOf(p) + ' ' + p.model) + '</div><div class="muted tiny">' + sub + '</div></div>' + statusBadge(p.status) + '</div>';
 }
 
@@ -1201,7 +1201,7 @@ V.sell = function (p) {
   if (x.status !== 'In Stock') return '<div class="msg bad">This piece is "' + esc(x.status) + '". It cannot be sold.</div>';
   var sm = S.staff.map(function (s) { return s.name; });
   var defSm = (S.me.role !== 'Godown' && sm.indexOf(S.me.name) !== -1) ? S.me.name : '';
-  return '<div class="card"><b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.id) + ' · ' + esc(x.location) + '</div>' +
+  return '<div class="card">' + (designPhoto(x) ? '<img class="shot" src="' + designPhoto(x) + '" alt="" style="max-height:140px;margin-bottom:8px">' : '') + '<b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.id) + ' · ' + esc(x.location) + '</div>' +
     (x.mrp ? '<div class="small" style="margin-top:4px">MRP ' + money(x.mrp) + '</div>' : '') + '</div>' +
     '<div class="msg info">All details are required to sell.</div>' +
     '<label class="f"><span>Sale price (₹)</span><input class="in" id="sl_price" inputmode="numeric" autocomplete="off" placeholder="e.g. 32500"></label>' +
@@ -1806,8 +1806,10 @@ function handleScanned(text, ean) {
   var r = opts.onCode(text, ean) || { kind: 'ok', text: text };
   beep(r.kind === 'ok');
   scanMsg(r.text, r.kind);
+  var hp = lookupCode(text).piece, ph = designPhoto(hp);
+  if (ph) $('scanMsg').insertAdjacentHTML('afterbegin', '<img src="' + ph + '" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;display:block;margin:0 auto 6px">');
   if (r.kind === 'ok') SC.count++;
-  SC.log.unshift('<div>' + (r.kind === 'ok' ? '✓ ' : r.kind === 'bad' ? '✗ ' : '! ') + esc(r.text) + '</div>');
+  SC.log.unshift('<div>' + (ph ? '<img src="' + ph + '" alt="" style="width:28px;height:28px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px">' : '') + (r.kind === 'ok' ? '✓ ' : r.kind === 'bad' ? '✗ ' : '! ') + esc(r.text) + '</div>');
   $('scanList').innerHTML = SC.log.slice(0, 30).join('');
   if (opts.counter) { $('scanCount').textContent = opts.counter(); $('scanCount').classList.remove('hidden'); }
 }
@@ -2799,7 +2801,8 @@ function secSwitch() {
 var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Almari': 'Almaris', 'Bed': 'Beds', 'Tea table': 'Tea tables', 'Dining set': 'Dining sets', 'Other furniture': 'Other', 'Furniture': 'Furniture' };
 function designOf(p) { var no = p.variant || p.no; return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
 function specList(x) { return String(x || '').split(/\s*\|\s*|\n/).map(function (t) { return t.trim(); }).filter(String); }
-function designPhoto(p) { var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
+function designPhoto(p) { if (!p || !isFurn(p.category)) return ''; var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
+function thumbImg(p) { var ph = designPhoto(p); return ph ? '<img class="thumb" src="' + ph + '" alt="" loading="lazy">' : ''; }
 
 /* ---------- furniture wall on Home: showcase, sofa, almari, bed, tea table ---------- */
 function furnitureWall(n) {
