@@ -575,7 +575,7 @@ function run(promise, text, okText) {
 /* ---------------- data ---------------- */
 function applyData(d) {
   S.me = d.me; S.settings = d.settings; S.staff = d.staff || []; S.elecCats = d.categories || S.elecCats || S.categories;
-  S.furnTypes = d.furnTypes || []; S.designs = d.designs || [];
+  S.furnTypes = d.furnTypes || []; S.designs = d.designs || []; S.incentive = d.incentive || null;
   S.invKeys = d.inv.keys; S.modKeys = d.models.keys;
   S.allPieces = d.inv.rows.map(rowToPiece);
   S.models = d.models.rows.map(rowToModel);
@@ -594,7 +594,7 @@ function saveCache() {
   cacheT = setTimeout(function () {
     if (!S.me || !S.raw) return;
     try {
-      var s = JSON.stringify({ at: S.loadedAt, me: S.me, settings: S.settings, staff: S.staff, categories: S.elecCats, furnTypes: S.furnTypes, designs: S.designs, inv: S.raw.inv, models: S.raw.models });
+      var s = JSON.stringify({ at: S.loadedAt, me: S.me, settings: S.settings, staff: S.staff, categories: S.elecCats, furnTypes: S.furnTypes, designs: S.designs, incentive: S.incentive, inv: S.raw.inv, models: S.raw.models });
       if (s.length > CACHE_MAX) clearCache(); else localStorage.setItem(CACHE_KEY, s);
     } catch (e) { clearCache(); }
   }, 50);
@@ -780,7 +780,7 @@ window.addEventListener('popstate', function () {
 function cur() { return NAV[NAV.length - 1] || { name: 'home', p: {} }; }
 
 var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 'Add stock', sell: 'Sell', edit: 'Edit piece', modelEdit: 'Edit model',
-  fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design', fcost: 'NLC & incentive',
+  fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design', fcost: 'Add NLC',
   list: 'Alerts', move: 'Move stock', check: 'Stock check', tally: 'Monthly tally', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
 
 function render() {
@@ -878,7 +878,7 @@ V.home = function () {
   var inStock = function (c) { return S.pieces.filter(function (p) { return p.status === 'In Stock' && p.category === c; }).length; };
   var now = new Date();
   var first = String(S.me.name).split(' ')[0];
-  var fw = SEC === 'furniture', homeCats = fw ? S.categories.slice(0, 5) : S.categories;
+  var fw = SEC === 'furniture', homeCats = fw ? ['Showcase', 'Sofa', 'Wardrobe', 'Bed', 'Tea table'] : S.categories;
   var cats = homeCats.map(function (c) {
     return '<button data-act="openStock" data-v="' + esc(c) + '"><div class="n">' + inStock(c) + '</div><div class="l">' + esc(c === 'Washing Machine' ? 'Washers' : catPlural(c)) + '</div></button>';
   }).join('');
@@ -896,11 +896,11 @@ V.home = function () {
     ['stale', 'Not updated', 'Untouched for ' + S.settings.staleDays + ' days', a.stale.length, 'var(--info)']
   ].filter(function (x) { return x[3] > 0; });
   if (fw && LQ.queue.length) att.unshift(['labels', 'Labels waiting to print', 'On the label sheet', LQ.queue.length, 'var(--info)']);
-  if (fw && can('cost') && costMissing()) att.push(['cost', 'NLC not added', 'Designs waiting for NLC / incentive', costMissing(), 'var(--warn)']);
+  if (fw && can('cost') && costMissing()) att.push(['cost', 'NLC not added', 'Designs waiting for NLC', costMissing(), 'var(--warn)']);
   var attTotal = att.reduce(function (s, x) { return s + x[3]; }, 0);
   var attHtml = att.length
     ? '<div class="alist">' + att.map(function (x) {
-        if (x[0] === 'cost') return '<button data-go="fcost" data-p="' + attr({ title: 'NLC & incentive' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
+        if (x[0] === 'cost') return '<button data-go="fcost" data-p="' + attr({ title: 'Add NLC' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
         if (x[0] === 'labels') return '<button data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
         return '<button data-go="list" data-p="' + attr({ kind: x[0] }) + '"><span class="dot" style="background:' + x[4] + '"></span>' +
           '<span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
@@ -2353,7 +2353,7 @@ V.reports = function () {
   if (!can('reports')) return '<div class="empty">Reports are for the owner and managers.</div>';
   if (!RP.date) RP.date = isoDay(new Date());
   var t = RP.tab;
-  var html = '<div class="seg" style="margin-bottom:14px">' + [['day', 'Daily'], ['sm', 'Salesmen'], ['models', 'Fast / slow']].map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="rpTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  var html = '<div class="seg" style="margin-bottom:14px">' + [['day', 'Daily'], ['sm', 'Salesmen'], ['models', 'Fast / slow']].concat(can('cost') && S.incentive ? [['inc', 'Incentive']] : []).map(function (x) { return '<button class="' + (t === x[0] ? 'on' : '') + '" data-act="rpTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   var sumP = function (arr) { return arr.reduce(function (s, p) { return s + (Number(p.price) || 0); }, 0); };
   if (t === 'day') {
     var d0 = new Date(RP.date + 'T00:00:00'), d1 = new Date(d0.getTime() + 864e5);
@@ -2376,7 +2376,7 @@ V.reports = function () {
       (ks.length ? '<table class="t"><tr><th>Salesman</th><th class="r">TV</th><th class="r">Fridge</th><th class="r">WM</th><th class="r">Total</th><th class="r">Value</th></tr>' +
         ks.map(function (k) { var x = o[k]; return '<tr><td><b>' + esc(k) + '</b></td><td class="r">' + (x.c.TV || 0) + '</td><td class="r">' + (x.c.Fridge || 0) + '</td><td class="r">' + (x.c['Washing Machine'] || 0) + '</td><td class="r"><b>' + x.n + '</b></td><td class="r">' + money(x.v) + '</td></tr>'; }).join('') + '</table>'
         : '<div class="empty">No sales in this period.</div>');
-  } else {
+  } else if (t === 'models') {
     var since = Date.now() - RP.mdays * 864e5;
     var rows = Object.keys(S.groups).map(function (k) {
       var g = S.groups[k];
@@ -2394,9 +2394,35 @@ V.reports = function () {
       (fast.map(function (r) { return line(r, '<b style="color:var(--ok)">' + r.sold + ' sold</b>' + (r.avg !== null ? ' · sells in ' + (r.avg < 1 ? 'under a day' : '~' + r.avg + ' days') : '') + ' · ' + r.stock + ' in stock' + (r.stock <= 1 ? ' <b style="color:var(--bad)">re-order</b>' : '')); }).join('') || '<div class="empty">No sales in this period.</div>') +
       '<h3>Slow moving (in stock, none sold in ' + RP.mdays + ' days)</h3>' +
       (slow.map(function (r) { return line(r, r.stock + ' in stock · oldest ' + r.oldest + ' days'); }).join('') || '<div class="empty">Every model in stock sold at least once.</div>');
+  } else if (t === 'inc' && can('cost')) {
+    html += incentiveReport();
   }
   return html;
 };
+/* owner: incentive = a % of every sale in the shop (furniture + electronics), month by month */
+function incentiveReport() {
+  var rates = S.incentive || [], now = new Date(), months = [];
+  for (var k = 0; k < 6; k++) months.push(new Date(now.getFullYear(), now.getMonth() - k, 1));
+  var rows = months.map(function (m0) {
+    var m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
+    var sold = S.allPieces.filter(function (p) { return p.status === 'Sold' && p.soldDate >= m0 && p.soldDate < m1; });
+    var total = sold.reduce(function (a, p) { return a + (Number(p.price) || 0); }, 0);
+    return { m: m0, n: sold.length, total: total };
+  });
+  var name = function (d) { return d.toLocaleString('en-IN', { month: 'long', year: 'numeric' }); };
+  var r0 = rows[0];
+  var html = '<div class="card"><b>' + name(r0.m) + ' (so far)</b><div class="muted small">' + r0.n + ' pieces sold · ' + money(r0.total) + ' (furniture + electronics)</div>' +
+    rates.map(function (x) { return '<div class="row" style="cursor:default;margin:10px 0 0"><div class="grow"><b>' + esc(x.name) + '</b><div class="muted small">' + x.rate + '% of every sale</div></div><b style="font-size:20px">' + money(r0.total * x.rate / 100) + '</b></div>'; }).join('') + '</div>';
+  html += '<h3>Past months</h3>' + rows.slice(1).map(function (r) {
+    return '<div class="row" style="cursor:default"><div class="grow"><b>' + name(r.m) + '</b><div class="muted small">' + r.n + ' sold · ' + money(r.total) + '</div></div><div class="small" style="text-align:right">' +
+      rates.map(function (x) { return esc(x.name) + ' <b>' + money(r.total * x.rate / 100) + '</b>'; }).join('<br>') + '</div></div>';
+  }).join('');
+  html += '<h3>Rates</h3><div class="card">' + rates.map(function (x, i) {
+    return '<div class="grid2"><label class="f"><span>Name</span><input class="in" id="ir_n_' + i + '" value="' + esc(x.name) + '" autocomplete="off"></label><label class="f"><span>% of every sale</span><input class="in" id="ir_r_' + i + '" inputmode="decimal" value="' + x.rate + '" autocomplete="off"></label></div>';
+  }).join('') + '<div class="grid2"><label class="f"><span>Add person</span><input class="in" id="ir_n_new" placeholder="Name" autocomplete="off"></label><label class="f"><span>%</span><input class="in" id="ir_r_new" inputmode="decimal" placeholder="0.50" autocomplete="off"></label></div>' +
+    '<button class="btn block" style="margin-top:12px" data-act="irSave">Save rates</button><p class="tiny muted" style="margin:8px 0 0">Only you (owner) see this. To remove a person, clear their name.</p></div>';
+  return html;
+}
 /* This month's sales added up day by day, against last month up to the same day */
 function shortMoney(n) {
   if (n >= 1e7) return '₹' + (n / 1e7).toFixed(n >= 1e8 ? 0 : 1).replace(/\.0$/, '') + ' Cr';
@@ -2456,7 +2482,7 @@ V.more = function () {
   var r = function (go, label, sub, act) { return '<button class="row" style="width:100%;text-align:left" ' + (act ? 'data-act="' + act + '"' : 'data-go="' + go + '"') + '><div class="grow"><b>' + label + '</b>' + (sub ? '<div class="muted small">' + sub + '</div>' : '') + '</div></button>'; };
   var h = '<div class="card" style="margin-bottom:14px"><b>' + esc(S.me.name) + '</b><div class="muted small">' + esc(S.me.role) + ' · ' + esc(S.me.mobile) + '</div></div>';
   if (can('add')) h += SEC === 'furniture' ? r('', 'Add furniture', 'Photograph a piece, print its label', 'newAdd') : r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
-  if (SEC === 'furniture' && can('cost')) h += '<button class="row" style="width:100%;text-align:left" data-go="fcost" data-p="' + attr({ title: 'NLC & incentive' }) + '"><div class="grow"><b>NLC & incentive</b><div class="muted small">' + (costMissing() ? costMissing() + ' designs waiting' : 'Owner only') + '</div></div>' + IC.chev + '</button>';
+  if (SEC === 'furniture' && can('cost')) h += '<button class="row" style="width:100%;text-align:left" data-go="fcost" data-p="' + attr({ title: 'Add NLC' }) + '"><div class="grow"><b>Add NLC</b><div class="muted small">' + (costMissing() ? costMissing() + ' designs waiting' : 'Owner only') + '</div></div>' + IC.chev + '</button>';
   if (SEC === 'furniture') h += '<button class="row" style="width:100%;text-align:left" data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><div class="grow"><b>Label sheet</b><div class="muted small">' + (LQ.queue.length ? LQ.queue.length + ' waiting to print' : 'Print labels, A4 sheet of 4') + '</div></div>' + IC.chev + '</button>';
   if (can('move')) h += r('move', 'Move stock', 'Showroom ↔ godown');
   if (can('check')) h += r('check', 'Stock check', 'Scan everything, find what is missing');
@@ -2754,6 +2780,12 @@ var ACT = {
     });
   },
   rpTab: function (el) { RP.tab = el.dataset.v; render(); },
+  irSave: function () {
+    var list = (S.incentive || []).map(function (x, i) { return { name: $('ir_n_' + i).value.trim(), rate: $('ir_r_' + i).value }; });
+    if ($('ir_n_new').value.trim()) list.push({ name: $('ir_n_new').value.trim(), rate: $('ir_r_new').value });
+    list = list.filter(function (x) { return x.name; });
+    run(call('saveIncentive', { rates: list }), 'Saving…', 'Saved').then(function (r) { S.incentive = r.rates; saveCache(); render(); });
+  },
   rpDays: function (el) { RP.mdays = Number(el.dataset.v); render(); },
   saveStaff: function (el) { saveStaff(el.dataset.v); },
   saveSettings: saveSettings,
@@ -2801,7 +2833,7 @@ function secSwitch() {
     return '<button class="' + (SEC === x[0] ? 'on' : '') + '" data-act="setSec" data-v="' + x[0] + '">' + x[1] + '</button>';
   }).join('') + '</div>';
 }
-var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Almari': 'Almaris', 'Bed': 'Beds', 'Tea table': 'Tea tables', 'Dining set': 'Dining sets', 'Other furniture': 'Other', 'Furniture': 'Furniture' };
+var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Wardrobe': 'Wardrobes', 'Almari': 'Almaris', 'Bed': 'Beds', 'Tea table': 'Tea tables', 'Dining table': 'Dining tables', 'Dining set': 'Dining sets', 'Mandir': 'Mandirs', 'Dressing table': 'Dressing tables', 'Study table': 'Study tables', 'Chair': 'Chairs', 'Other furniture': 'Other', 'Furniture': 'Furniture' };
 function designOf(p) { var no = p.variant || p.no; return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
 function specList(x) { return String(x || '').split(/\s*\|\s*|\n/).map(function (t) { return t.trim(); }).filter(String); }
 function designPhoto(p) { if (!p || !isFurn(p.category)) return ''; var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
@@ -2844,8 +2876,8 @@ function furnitureWall(n) {
       '<rect x="130" y="213" width="100" height="12" rx="3" fill="#5e4532"/>' +
       '<rect x="145" y="178" width="17" height="15" rx="3" fill="#d9b56a" transform="rotate(-8 153 185)"/>' +
       '<rect x="136" y="225" width="3" height="6" fill="#2a1d12"/><rect x="221" y="225" width="3" height="6" fill="#2a1d12"/>') +
-    /* Almari (wardrobe) */
-    g(2, 'Almari', shadow(300, 40) +
+    /* Wardrobe (almari) */
+    g(2, 'Wardrobe', shadow(300, 40) +
       '<rect x="266" y="84" width="68" height="144" rx="4" fill="url(#fWood)"/><rect x="266" y="84" width="68" height="4" rx="2" fill="#fff" fill-opacity=".1"/>' +
       '<rect x="270" y="92" width="29" height="128" rx="2" fill="#62422a"/><rect x="301" y="92" width="29" height="128" rx="2" fill="#62422a"/>' +
       '<rect x="274" y="100" width="21" height="80" rx="2" fill="url(#fGlass)" fill-opacity=".9"/><path d="M277 104 L285 104 L278 130Z" fill="#fff" fill-opacity=".12"/>' +
@@ -3175,7 +3207,6 @@ V.fdesign = function (p) {
   return (d.thumb ? '<img class="shot" src="' + d.thumb + '" alt="" style="max-height:160px">' : '') +
     '<h2 style="margin:12px 0 4px">' + esc(d.name) + '</h2><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) + ' series' : '') + (d.size ? ' · ' + esc(d.size) : '') + '</div>' +
     '<div class="grid2">' + inp('mrp', 'MRP (₹)', d.mrp, 1) + (can('cost') ? inp('nlc', 'NLC (cost)', d.nlc, 1) : '') + '</div>' +
-    (can('cost') ? '<div class="grid2">' + inp('incentive', 'Incentive (₹)', d.incentive, 1) + '<div></div></div>' : '') +
     '<div class="grid2">' + inp('colour', 'Colour', d.colour) + inp('material', 'Material', d.material) + '</div>' +
     '<label class="f"><span>Specs for the label (one per line)</span><textarea class="in" id="fd_specs" rows="6">' + esc(specList(d.specs).join('\n')) + '</textarea></label>' +
     '<div class="muted small" style="margin-top:8px">Pieces of this design still in the shop get the new MRP and specs. Print their labels again after.</div>' +
@@ -3194,13 +3225,12 @@ V.fcost = function () {
   var rows = list.map(function (d) {
     return '<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:12px;align-items:center">' + (d.thumb ? '<img class="thumb" src="' + d.thumb + '" alt="">' : '') +
       '<div class="grow"><b>' + esc(d.name) + '</b><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) : '') + (d.mrp ? ' · MRP ' + money(d.mrp) : '') + ' · ' + (stockOf[d.no] || 0) + ' in stock</div></div></div>' +
-      '<div class="grid2"><label class="f"><span>NLC (₹)</span><input class="in" id="fc_n_' + esc(d.no) + '" inputmode="numeric" value="' + esc(d.nlc || '') + '" autocomplete="off"></label>' +
-      '<label class="f"><span>Incentive (₹)</span><input class="in" id="fc_i_' + esc(d.no) + '" inputmode="numeric" value="' + esc(d.incentive || '') + '" autocomplete="off"></label></div>' +
+      '<label class="f"><span>NLC (₹)</span><input class="in" id="fc_n_' + esc(d.no) + '" inputmode="numeric" value="' + esc(d.nlc || '') + '" autocomplete="off"></label>' +
       '<button class="btn block" style="margin-top:10px" data-act="fcSave" data-v="' + esc(d.no) + '">Save</button></div>';
   }).join('');
   return '<div class="seg" style="margin-bottom:12px"><button class="' + (FC.all ? '' : 'on') + '" data-act="fcAll" data-v="0">Waiting (' + miss + ')</button><button class="' + (FC.all ? 'on' : '') + '" data-act="fcAll" data-v="1">All designs</button></div>' +
     (rows || '<div class="empty">' + (FC.all ? 'No designs yet.' : 'All designs have NLC.') + '</div>') +
-    '<p class="tiny muted" style="margin:8px 4px 0">Only you (owner) can see NLC and incentive. Labels print only the cost code.</p>';
+    '<p class="tiny muted" style="margin:8px 4px 0">Only you (owner) can see NLC. Labels print only the cost code.</p>';
 };
 
 /* small furniture parts used by the existing Home, Stock, Model and Piece screens */
@@ -3214,7 +3244,6 @@ function furnKv(x) {
   if (x.colour) kv.push(['Colour', esc(x.colour)]);
   if (x.mrp) kv.push(['MRP', money(x.mrp)]);
   if (can('cost') && d.nlc) kv.push(['NLC', money(d.nlc)]);
-  if (can('cost') && d.incentive) kv.push(['Incentive', money(d.incentive)]);
   return kv;
 }
 function specsBlock(other) {
@@ -3250,7 +3279,7 @@ Object.assign(ACT, {
   },
   fcAll: function (el) { FC.all = el.dataset.v === '1'; render(); },
   fcSave: function (el) {
-    var no = el.dataset.v, f = { nlc: $('fc_n_' + no).value, incentive: $('fc_i_' + no).value };
+    var no = el.dataset.v, f = { nlc: $('fc_n_' + no).value };
     run(call('saveDesign', { no: no, fields: f }), 'Saving…', 'Saved').then(function (r) {
       var i = S.designs.findIndex(function (x) { return x.no === r.design.no; }); if (i > -1) S.designs[i] = r.design;
       saveCache(); render();
@@ -3258,7 +3287,7 @@ Object.assign(ACT, {
   },
   fdSave: function (el) {
     var f = { mrp: $('fd_mrp').value, colour: $('fd_colour').value, material: $('fd_material').value, specs: $('fd_specs').value.split('\n') };
-    if ($('fd_nlc')) { f.nlc = $('fd_nlc').value; f.incentive = $('fd_incentive').value; }
+    if ($('fd_nlc')) f.nlc = $('fd_nlc').value;
     run(call('saveDesign', { no: el.dataset.v, fields: f }), 'Saving…', 'Saved').then(function (r) {
       var i = S.designs.findIndex(function (x) { return x.no === r.design.no; }); if (i > -1) S.designs[i] = r.design;
       if (r.pieces.length) upsertPieces(r.pieces); else saveCache();
