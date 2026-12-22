@@ -3046,22 +3046,79 @@ function fitSheets() {
     });
   });
 }
-function printSheet() {
-  if (!LQ.queue.length) { toast('No labels waiting'); return; }
+/* Android: the phone's own print screen loses the USB printer, so the sheet goes as a PDF straight to the printing app (NokoPrint). */
+function canSharePdf() {
+  try { return /Android/i.test(navigator.userAgent) && !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] }); } catch (e) { return false; }
+}
+function sheetJpeg(page) { // one A4 page as a 300 dpi picture
+  var css = '';
+  [].forEach.call(document.styleSheets, function (s) { try { [].forEach.call(s.cssRules, function (r) { if (/^\.(label|a4)\b/.test(r.selectorText || '')) css += r.cssText; }); } catch (e) {} });
+  var box = document.createElement('div'); box.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  box.innerHTML = '<style>*{box-sizing:border-box}</style>' + a4HTML(page, false); box.firstChild.textContent += css;
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2480" height="3508" viewBox="0 0 793.7 1122.52"><foreignObject width="794" height="1123">' + new XMLSerializer().serializeToString(box) + '</foreignObject></svg>';
+  return new Promise(function (ok, bad) {
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement('canvas'); c.width = 2480; c.height = 3508;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2480, 3508); g.drawImage(im, 0, 0);
+        ok(atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]));
+      } catch (e) { bad(e); }
+    };
+    im.onerror = function () { bad(new Error('label picture failed')); };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function makePdf(jpegs) { // small A4 PDF, one full-page picture per page
+  var out = '%PDF-1.4\n', at = [], n = 0;
+  function obj(s) { at.push(out.length); out += (++n) + ' 0 obj\n' + s + '\nendobj\n'; }
+  obj('<</Type/Catalog/Pages 2 0 R>>');
+  obj('<</Type/Pages/Count ' + jpegs.length + '/Kids[' + jpegs.map(function (_, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + ']>>');
+  jpegs.forEach(function (j, i) {
+    var k = 3 + i * 3, draw = 'q 595.276 0 0 841.89 0 0 cm /I Do Q';
+    obj('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.276 841.89]/Resources<</XObject<</I ' + (k + 2) + ' 0 R>>>>/Contents ' + (k + 1) + ' 0 R>>');
+    obj('<</Length ' + draw.length + '>>\nstream\n' + draw + '\nendstream');
+    obj('<</Type/XObject/Subtype/Image/Width 2480/Height 3508/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + j.length + '>>\nstream\n' + j + '\nendstream');
+  });
+  var x = out.length;
+  out += 'xref\n0 ' + (n + 1) + '\n0000000000 65535 f \n' + at.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<</Size ' + (n + 1) + '/Root 1 0 R>>\nstartxref\n' + x + '\n%%EOF';
+  var u = new Uint8Array(out.length); for (var i = 0; i < u.length; i++) u[i] = out.charCodeAt(i);
+  return new File([u], 'labels.pdf', { type: 'application/pdf' });
+}
+var PDF_READY = null, PDF_BUSY = false; // kept so a second tap opens at once
+function askPrinted() {
+  ask({ title: 'Did the labels print correctly?', text: 'If yes, they are cleared from the sheet and the app remembers which stickers are left.', ok: 'Yes, printed' }).then(function (ok) {
+    if (!ok) return;
+    var pages = sheetPages(), last = pages[pages.length - 1], n = LQ.queue.length;
+    LQ.used = last.map(function (s) { return s.kind !== 'empty'; });
+    if (LQ.used.every(Boolean)) LQ.used = [false, false, false, false];
+    LQ.queue = []; saveLQ(); render();
+    toast(n + (n === 1 ? ' label' : ' labels') + ' printed', 'ok');
+  });
+}
+function systemPrint() {
   $('printArea').innerHTML = sheetPages().map(function (pg) { return a4HTML(pg, false); }).join('');
   setTimeout(function () {
     try { window.print(); } catch (e) { toast('This phone could not open printing here. Open the app in Chrome and try again.', 'bad'); return; }
-    setTimeout(function () {
-      ask({ title: 'Did the labels print correctly?', text: 'If yes, they are cleared from the sheet and the app remembers which stickers are left.', ok: 'Yes, printed' }).then(function (ok) {
-        if (!ok) return;
-        var pages = sheetPages(), last = pages[pages.length - 1], n = LQ.queue.length;
-        LQ.used = last.map(function (s) { return s.kind !== 'empty'; });
-        if (LQ.used.every(Boolean)) LQ.used = [false, false, false, false];
-        LQ.queue = []; saveLQ(); render();
-        toast(n + (n === 1 ? ' label' : ' labels') + ' printed', 'ok');
-      });
-    }, 400);
+    setTimeout(askPrinted, 400);
   }, 80);
+}
+function printSheet() {
+  if (!LQ.queue.length) { toast('No labels waiting'); return; }
+  if (!canSharePdf()) { systemPrint(); return; }
+  if (PDF_BUSY) return;
+  PDF_BUSY = true;
+  var pages = sheetPages(), key = pages.map(function (pg) { return a4HTML(pg, false); }).join('');
+  var made = PDF_READY && PDF_READY.key === key ? Promise.resolve(PDF_READY.file)
+    : pages.reduce(function (p, pg) { return p.then(function (l) { return sheetJpeg(pg).then(function (j) { l.push(j); return l; }); }); }, Promise.resolve([])).then(makePdf);
+  made.then(function (file) {
+    PDF_READY = { key: key, file: file };
+    return navigator.share({ files: [file] }).then(askPrinted, function (e) {
+      if (e && e.name === 'AbortError') return;
+      if (e && e.name === 'NotAllowedError' && navigator.userActivation && !navigator.userActivation.isActive) { toast('Labels ready. Tap Print again.', 'ok'); return; }
+      systemPrint();
+    });
+  }).catch(systemPrint).then(function () { PDF_BUSY = false; });
 }
 V.fsheet = function () {
   var pages = sheetPages(), free = LQ.used.filter(function (u) { return !u; }).length, n = LQ.queue.filter(function (id) { return S.byId[id]; }).length;
@@ -3080,7 +3137,7 @@ V.fsheet = function () {
     '<p class="tiny muted" style="margin:8px 4px 0">Tap a spot on the first sheet to mark that sticker as already used. ' + free + ' of 4 free.</p>' +
     (list ? '<h3>Waiting to print</h3>' + list : '') +
     '<div class="stickyBar"><button class="btn block" data-act="lqPrint"' + (n ? '' : ' disabled') + '>' + IC.print + 'Print ' + (pages.length > 1 ? pages.length + ' sheets' : 'sheet') + '</button></div>' +
-    '<p class="tiny muted" style="margin:12px 4px 0">In the print screen choose A4 and scale 100% (actual size), not "fit to page". Try plain paper first to check the stickers line up.</p>';
+    '<p class="tiny muted" style="margin:12px 4px 0">' + (canSharePdf() ? 'Choose NokoPrint in the list. ' : '') + 'In the print screen choose A4 and scale 100% (actual size), not "fit to page". Try plain paper first to check the stickers line up.</p>';
 };
 AFTER.fsheet = function () { fitSheets(); };
 
