@@ -780,7 +780,7 @@ window.addEventListener('popstate', function () {
 function cur() { return NAV[NAV.length - 1] || { name: 'home', p: {} }; }
 
 var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 'Add stock', sell: 'Sell', edit: 'Edit piece', modelEdit: 'Edit model',
-  fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design',
+  fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design', fcost: 'NLC & incentive',
   list: 'Alerts', move: 'Move stock', check: 'Stock check', tally: 'Monthly tally', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
 
 function render() {
@@ -896,9 +896,11 @@ V.home = function () {
     ['stale', 'Not updated', 'Untouched for ' + S.settings.staleDays + ' days', a.stale.length, 'var(--info)']
   ].filter(function (x) { return x[3] > 0; });
   if (fw && LQ.queue.length) att.unshift(['labels', 'Labels waiting to print', 'On the label sheet', LQ.queue.length, 'var(--info)']);
+  if (fw && can('cost') && costMissing()) att.push(['cost', 'NLC not added', 'Designs waiting for NLC / incentive', costMissing(), 'var(--warn)']);
   var attTotal = att.reduce(function (s, x) { return s + x[3]; }, 0);
   var attHtml = att.length
     ? '<div class="alist">' + att.map(function (x) {
+        if (x[0] === 'cost') return '<button data-go="fcost" data-p="' + attr({ title: 'NLC & incentive' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
         if (x[0] === 'labels') return '<button data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><span class="dot" style="background:' + x[4] + '"></span><span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
         return '<button data-go="list" data-p="' + attr({ kind: x[0] }) + '"><span class="dot" style="background:' + x[4] + '"></span>' +
           '<span class="t">' + x[1] + '<div>' + esc(x[2]) + '</div></span><span class="c">' + x[3] + '</span>' + IC.chev + '</button>';
@@ -1079,7 +1081,7 @@ V.model = function (p) {
   if (fx) kv = furnKv(fx).filter(function (r) { return r[0] !== 'Code'; });
   var btns = '';
   if (fx && can('add')) btns += '<button class="btn ghost" data-act="printModel" data-v="' + esc(p.key) + '">' + IC.print + 'Labels for all in stock</button>';
-  if (fd && can('library')) btns += '<button class="btn ghost" data-go="fdesign" data-p="' + attr({ no: fd.no, title: 'Edit design' }) + '">Edit MRP / NLC / specs</button>';
+  if (fd && can('library')) btns += '<button class="btn ghost" data-go="fdesign" data-p="' + attr({ no: fd.no, title: 'Edit design' }) + '">' + (can('cost') ? 'Edit MRP / NLC / specs' : 'Edit MRP / specs') + '</button>';
   if (can('add')) btns += '<button class="btn" data-act="addOfModel" data-v="' + esc(p.key) + '">' + IC.plus + 'Add pieces</button>';
   if (can('library') && g.m) btns += '<button class="btn ghost" data-go="modelEdit" data-p="' + attr({ key: p.key }) + '">Edit MRP / min stock</button>';
   return (fd && fd.thumb ? '<img class="shot" src="' + fd.thumb + '" alt="" style="max-height:160px;margin-bottom:12px">' : '') + '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
@@ -2454,6 +2456,7 @@ V.more = function () {
   var r = function (go, label, sub, act) { return '<button class="row" style="width:100%;text-align:left" ' + (act ? 'data-act="' + act + '"' : 'data-go="' + go + '"') + '><div class="grow"><b>' + label + '</b>' + (sub ? '<div class="muted small">' + sub + '</div>' : '') + '</div></button>'; };
   var h = '<div class="card" style="margin-bottom:14px"><b>' + esc(S.me.name) + '</b><div class="muted small">' + esc(S.me.role) + ' · ' + esc(S.me.mobile) + '</div></div>';
   if (can('add')) h += SEC === 'furniture' ? r('', 'Add furniture', 'Photograph a piece, print its label', 'newAdd') : r('', 'Add stock', 'Scan or photograph new pieces', 'newAdd');
+  if (SEC === 'furniture' && can('cost')) h += '<button class="row" style="width:100%;text-align:left" data-go="fcost" data-p="' + attr({ title: 'NLC & incentive' }) + '"><div class="grow"><b>NLC & incentive</b><div class="muted small">' + (costMissing() ? costMissing() + ' designs waiting' : 'Owner only') + '</div></div>' + IC.chev + '</button>';
   if (SEC === 'furniture') h += '<button class="row" style="width:100%;text-align:left" data-go="fsheet" data-p="' + attr({ title: 'Label sheet' }) + '"><div class="grow"><b>Label sheet</b><div class="muted small">' + (LQ.queue.length ? LQ.queue.length + ' waiting to print' : 'Print labels, A4 sheet of 4') + '</div></div>' + IC.chev + '</button>';
   if (can('move')) h += r('move', 'Move stock', 'Showroom ↔ godown');
   if (can('check')) h += r('check', 'Stock check', 'Scan everything, find what is missing');
@@ -2968,7 +2971,7 @@ function labelHTML(p) {
     '<div class="model">' + esc(p.model) + '</div>' +
     (p.size ? '<div class="size">' + esc(p.size) + '</div>' : '') +
     '<ul class="bul">' + specs.slice(0, 6).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
-    '<div class="foot"><span class="ccode">' + esc(costCode(d.nlc)) + '</span>' + (p.mrp ? '<span class="mrp"><small>MRP</small><b>' + money(p.mrp) + '</b></span>' : '') + '</div>' +
+    '<div class="foot"><span class="ccode">' + esc(d.cc || costCode(d.nlc)) + '</span>' + (p.mrp ? '<span class="mrp"><small>MRP</small><b>' + money(p.mrp) + '</b></span>' : '') + '</div>' +
     '</div><div class="side">' + qrSVG(p.id) + '<span class="code">' + esc(p.id) + '</span></div></div></div>';
 }
 function fitPaper() {
@@ -3073,7 +3076,7 @@ V.fadd = function () {
       '<div style="text-align:center;margin-top:8px"><button class="linkbtn" data-act="faNoPhoto">No photo, type it in</button></div>' +
       (S.settings.hasGeminiKey ? '' : '<div class="msg warn" style="margin-top:12px">Photo reading is off: the Gemini key is not set. You can still type the details.</div>');
   }
-  var v = FA.v, lib = can('library');
+  var v = FA.v, lib = can('cost');
   var inp = function (k, label, ph, num) { return '<label class="f"><span>' + label + '</span><input class="in" id="fa_' + k + '"' + (num ? ' inputmode="numeric"' : '') + ' value="' + esc(v[k] == null ? '' : v[k]) + '" placeholder="' + esc(ph) + '" autocomplete="off"></label>'; };
   var sugg = FA.ranked.slice(0, 3).map(function (o, i) {
     return '<button class="' + (FA.design === o.d ? 'on' : '') + '" data-act="faPick" data-v="' + i + '">' + (o.d.thumb ? '<img src="' + o.d.thumb + '" alt="">' : '') + '<small>' + esc(o.d.no) + ' · ' + esc(o.d.name) + '</small></button>';
@@ -3092,7 +3095,7 @@ V.fadd = function () {
     '<div class="grid2">' + inp('size', 'Size / seating', '3+1+1') + inp('colour', 'Colour', 'Grey') + '</div>' +
     inp('material', 'Material', 'Fabric') +
     '<label class="f"><span>Specs for the label (one per line)</span><textarea class="in" id="fa_specs" rows="6" placeholder="Soft velvet upholstery">' + esc((v.specs || []).join('\n')) + '</textarea></label>' +
-    '<div class="grid2">' + (lib ? inp('nlc', 'NLC (cost, not printed)', '28000', 1) : '') + inp('mrp', 'MRP (₹)', '45000', 1) + '</div>' +
+    '<div class="grid2">' + (lib ? inp('nlc', 'NLC (optional, add later too)', '28000', 1) : '') + inp('mrp', 'MRP (₹)', '45000', 1) + '</div>' +
     '<label class="f"><span>Location</span></label><div class="chips">' + S.settings.locations.map(function (l) { return '<button class="chip' + (v.location === l ? ' on' : '') + '" data-act="faLoc" data-v="' + esc(l) + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
     '<label class="f"><span>How many pieces of this design?</span></label><div class="copies"><button data-act="faQty" data-v="-1">−</button><b>' + v.qty + '</b><button data-act="faQty" data-v="1">+</button><span class="small muted">each gets its own code and label</span></div>' +
     '<div id="faErr"></div>' +
@@ -3171,11 +3174,33 @@ V.fdesign = function (p) {
   var inp = function (k, label, val, num) { return '<label class="f"><span>' + label + '</span><input class="in" id="fd_' + k + '"' + (num ? ' inputmode="numeric"' : '') + ' value="' + esc(val == null ? '' : val) + '" autocomplete="off"></label>'; };
   return (d.thumb ? '<img class="shot" src="' + d.thumb + '" alt="" style="max-height:160px">' : '') +
     '<h2 style="margin:12px 0 4px">' + esc(d.name) + '</h2><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) + ' series' : '') + (d.size ? ' · ' + esc(d.size) : '') + '</div>' +
-    '<div class="grid2">' + inp('mrp', 'MRP (₹)', d.mrp, 1) + inp('nlc', 'NLC (cost)', d.nlc, 1) + '</div>' +
+    '<div class="grid2">' + inp('mrp', 'MRP (₹)', d.mrp, 1) + (can('cost') ? inp('nlc', 'NLC (cost)', d.nlc, 1) : '') + '</div>' +
+    (can('cost') ? '<div class="grid2">' + inp('incentive', 'Incentive (₹)', d.incentive, 1) + '<div></div></div>' : '') +
     '<div class="grid2">' + inp('colour', 'Colour', d.colour) + inp('material', 'Material', d.material) + '</div>' +
     '<label class="f"><span>Specs for the label (one per line)</span><textarea class="in" id="fd_specs" rows="6">' + esc(specList(d.specs).join('\n')) + '</textarea></label>' +
     '<div class="muted small" style="margin-top:8px">Pieces of this design still in the shop get the new MRP and specs. Print their labels again after.</div>' +
     '<button class="btn block" style="margin-top:16px" data-act="fdSave" data-v="' + esc(d.no) + '">Save</button>';
+};
+
+/* ---------- owner only: add NLC and incentive later, design by design ---------- */
+function costMissing() { return (S.designs || []).filter(function (d) { return !d.nlc; }).length; }
+var FC = { all: false };
+V.fcost = function () {
+  if (!can('cost')) return '<div class="empty">Owner only.</div>';
+  var stockOf = {}; S.allPieces.forEach(function (x) { if (x.variant && x.status === 'In Stock') stockOf[x.variant] = (stockOf[x.variant] || 0) + 1; });
+  var list = (S.designs || []).slice().sort(function (a, b) { return (a.nlc ? 1 : 0) - (b.nlc ? 1 : 0) || String(b.added).localeCompare(String(a.added)); });
+  var miss = list.filter(function (d) { return !d.nlc; }).length;
+  if (!FC.all) list = list.filter(function (d) { return !d.nlc; });
+  var rows = list.map(function (d) {
+    return '<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:12px;align-items:center">' + (d.thumb ? '<img class="thumb" src="' + d.thumb + '" alt="">' : '') +
+      '<div class="grow"><b>' + esc(d.name) + '</b><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) : '') + (d.mrp ? ' · MRP ' + money(d.mrp) : '') + ' · ' + (stockOf[d.no] || 0) + ' in stock</div></div></div>' +
+      '<div class="grid2"><label class="f"><span>NLC (₹)</span><input class="in" id="fc_n_' + esc(d.no) + '" inputmode="numeric" value="' + esc(d.nlc || '') + '" autocomplete="off"></label>' +
+      '<label class="f"><span>Incentive (₹)</span><input class="in" id="fc_i_' + esc(d.no) + '" inputmode="numeric" value="' + esc(d.incentive || '') + '" autocomplete="off"></label></div>' +
+      '<button class="btn block" style="margin-top:10px" data-act="fcSave" data-v="' + esc(d.no) + '">Save</button></div>';
+  }).join('');
+  return '<div class="seg" style="margin-bottom:12px"><button class="' + (FC.all ? '' : 'on') + '" data-act="fcAll" data-v="0">Waiting (' + miss + ')</button><button class="' + (FC.all ? 'on' : '') + '" data-act="fcAll" data-v="1">All designs</button></div>' +
+    (rows || '<div class="empty">' + (FC.all ? 'No designs yet.' : 'All designs have NLC.') + '</div>') +
+    '<p class="tiny muted" style="margin:8px 4px 0">Only you (owner) can see NLC and incentive. Labels print only the cost code.</p>';
 };
 
 /* small furniture parts used by the existing Home, Stock, Model and Piece screens */
@@ -3188,7 +3213,8 @@ function furnKv(x) {
   if (x.type) kv.push(['Material', esc(x.type)]);
   if (x.colour) kv.push(['Colour', esc(x.colour)]);
   if (x.mrp) kv.push(['MRP', money(x.mrp)]);
-  if (can('library') && d.nlc) kv.push(['NLC', money(d.nlc)]);
+  if (can('cost') && d.nlc) kv.push(['NLC', money(d.nlc)]);
+  if (can('cost') && d.incentive) kv.push(['Incentive', money(d.incentive)]);
   return kv;
 }
 function specsBlock(other) {
@@ -3222,8 +3248,17 @@ Object.assign(ACT, {
     var g = S.groups[el.dataset.v]; if (!g || !g.stock.length) { toast('None in stock'); return; }
     queueLabels(g.stock.map(function (x) { return x.id; })); go('fsheet', { title: 'Label sheet' });
   },
+  fcAll: function (el) { FC.all = el.dataset.v === '1'; render(); },
+  fcSave: function (el) {
+    var no = el.dataset.v, f = { nlc: $('fc_n_' + no).value, incentive: $('fc_i_' + no).value };
+    run(call('saveDesign', { no: no, fields: f }), 'Saving…', 'Saved').then(function (r) {
+      var i = S.designs.findIndex(function (x) { return x.no === r.design.no; }); if (i > -1) S.designs[i] = r.design;
+      saveCache(); render();
+    });
+  },
   fdSave: function (el) {
-    var f = { mrp: $('fd_mrp').value, nlc: $('fd_nlc').value, colour: $('fd_colour').value, material: $('fd_material').value, specs: $('fd_specs').value.split('\n') };
+    var f = { mrp: $('fd_mrp').value, colour: $('fd_colour').value, material: $('fd_material').value, specs: $('fd_specs').value.split('\n') };
+    if ($('fd_nlc')) { f.nlc = $('fd_nlc').value; f.incentive = $('fd_incentive').value; }
     run(call('saveDesign', { no: el.dataset.v, fields: f }), 'Saving…', 'Saved').then(function (r) {
       var i = S.designs.findIndex(function (x) { return x.no === r.design.no; }); if (i > -1) S.designs[i] = r.design;
       if (r.pieces.length) upsertPieces(r.pieces); else saveCache();
