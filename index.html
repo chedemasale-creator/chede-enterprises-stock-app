@@ -166,8 +166,9 @@ nav.bottom .scanbtn svg{width:26px;height:26px}
 
 /* Login */
 .login{max-width:420px;margin:0 auto;padding:32px 20px}
-.login .logo{width:56px;height:56px;border-radius:16px;background:var(--pri);color:var(--onPri);display:grid;place-items:center;margin-bottom:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-.login .logo svg{width:28px;height:28px}
+.login .logo{margin:4px 0 16px}
+.login .logo svg{width:176px;height:auto;display:block}
+header.top .chede{height:36px;width:auto;flex:none;display:block}
 .empty{text-align:center;color:var(--sub);padding:28px 12px}
 .sep{height:1px;background:var(--line);margin:16px 0}
 .tabsTop{margin-bottom:12px}
@@ -265,17 +266,18 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 /* The printed label: 139 x 99.1 mm, black on white. Main info on the left, small barcode standing on the right. */
 .label{width:139mm;height:99.1mm;background:#fff;color:#000;padding:3mm;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box;overflow:hidden}
 .label .frame{height:100%;border:.7mm solid #000;outline:.25mm solid #000;outline-offset:-1.6mm;display:grid;grid-template-columns:1fr 23mm;box-sizing:border-box}
-.label .main{padding:4.5mm 4mm 3.5mm 6mm;display:flex;flex-direction:column;min-width:0}
-.label .shop{display:flex;align-items:center;gap:2.5mm;font-size:3.2mm;font-weight:700;letter-spacing:1.1mm}
+.label .main{padding:3.4mm 4mm 3.2mm 6mm;display:flex;flex-direction:column;min-width:0}
+.label .shop{display:flex;align-items:center;gap:1.8mm;font-size:3.1mm;font-weight:700;letter-spacing:.4mm;white-space:nowrap}
+.label .shop .chede{width:21mm;height:10.6mm;flex:none;display:block}
 .label .shop i{flex:1;height:.25mm;background:#000}
 .label .shop .tag{font-style:normal;font-weight:700;font-size:2.8mm;letter-spacing:.5mm;border:.3mm solid #000;border-radius:5mm;padding:.4mm 2.2mm}
-.label .series{margin-top:3.5mm;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:4mm;letter-spacing:.3mm}
+.label .series{margin-top:1.4mm;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:4mm;letter-spacing:.3mm}
 .label .series b{font-family:Arial,Helvetica,sans-serif;font-style:normal;font-weight:400;font-size:3.4mm;letter-spacing:.4mm}
-.label .model{font-family:Georgia,"Times New Roman",serif;font-variant-numeric:lining-nums;font-weight:700;font-size:7.4mm;line-height:1.08;margin-top:.6mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.label ul.bul{list-style:none;margin:2.6mm 0 0;padding:0;font-size:3.3mm;line-height:1.3}
+.label .model{font-family:Georgia,"Times New Roman",serif;font-variant-numeric:lining-nums;font-weight:700;font-size:7.4mm;line-height:1.08;margin-top:.6mm;padding-bottom:.7mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.label ul.bul{list-style:none;margin:2mm 0 0;padding:0;font-size:3.3mm;line-height:1.3}
 .label ul.bul li{position:relative;padding-left:3.6mm;margin:.55mm 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .label ul.bul li::before{content:'';position:absolute;left:.3mm;top:1.25mm;width:1.5mm;height:1.5mm;background:#000;transform:rotate(45deg)}
-.label .size{font-size:3.8mm;margin-top:1mm;letter-spacing:.2mm}
+.label .size{font-size:3.8mm;margin-top:.3mm;letter-spacing:.2mm}
 .label .specs{margin-top:3mm;font-size:3.5mm}
 .label .specs div{display:flex;align-items:baseline;gap:1.5mm;padding:.9mm 0}
 .label .specs span{white-space:nowrap}
@@ -791,6 +793,14 @@ var TITLES = { home: null, stock: 'Stock', model: 'Model', piece: 'Piece', add: 
   fadd: 'Add furniture', fsaved: 'Label ready', fsheet: 'Label sheet', fdesign: 'Edit design', fcost: 'Add NLC',
   list: 'Alerts', move: 'Move stock', check: 'Stock check', tally: 'Monthly tally', reports: 'Reports', more: 'More', staff: 'Staff logins', staffEdit: 'Staff', settings: 'Settings', log: 'Activity log', password: 'Change password' };
 
+/* ---------- Chede logo (vector, from the shop banners). mono = pure black and white for the label printer ---------- */
+var LOGO_PATH = 'M454 910C438 908 406 898 395 891C383 883 373 874 365 865C351 847 340 829 338 820C338 818 336 809 334 802C329 783 329 759 334 734C336 725 337 716 338 713C339 705 349 674 354 662C357 655 361 645 364 640C373 618 402 571 422 547C426 543 432 535 436 530C459 497 504 450 540 422C545 417 553 411 556 408C564 401 581 387 588 382C590 380 600 373 610 366C619 359 634 348 644 342C653 336 662 329 664 328C677 317 748 280 770 272C790 264 809 258 816 258C819 257 828 256 834 256C848 254 871 257 879 261C901 273 912 287 919 314C923 330 923 332 919 350C914 373 906 394 894 414C881 436 861 466 854 473C849 479 839 492 830 503C823 513 788 548 772 561C768 564 763 568 760 572C750 582 706 614 682 628C646 650 619 658 602 650C584 642 576 624 582 607C587 591 593 583 614 561C626 550 638 538 643 534C648 531 662 518 675 506C688 495 700 484 703 483C708 479 715 479 720 482C731 487 735 486 749 473C755 467 764 458 770 453C775 448 783 440 788 435C792 430 800 420 806 414C840 374 857 342 854 323C852 308 841 304 814 311C804 313 781 322 773 326C769 328 759 334 752 338C744 342 735 347 732 350C728 352 720 358 714 362C708 366 698 373 694 377C689 381 682 388 677 391C659 404 593 468 570 494C565 500 558 508 555 511C543 525 518 557 508 572C491 598 473 634 466 654C463 662 459 673 457 679C444 716 442 761 452 787C462 811 479 826 502 833C516 836 563 835 576 831C580 829 587 827 592 826C611 821 652 803 678 789C682 786 692 781 698 778C704 774 711 770 714 768C724 763 774 729 782 722C786 719 794 712 801 708C825 691 851 671 869 656C880 647 884 647 884 656C884 660 883 664 880 671C876 682 876 682 863 696C855 704 846 713 842 717C838 721 830 728 824 734C807 750 783 769 762 785C756 789 746 797 740 802C734 806 724 813 719 817C714 821 705 827 698 832C692 836 683 842 678 844C674 847 663 853 654 858C632 870 623 874 611 879C605 881 596 885 590 888C576 894 554 902 542 904C537 904 529 906 525 907C511 911 475 912 454 910ZM1328 819C1314 817 1304 812 1293 803C1272 786 1260 766 1258 747C1256 724 1247 721 1229 736C1225 738 1220 743 1216 745C1212 747 1207 751 1204 754C1184 768 1136 798 1120 805C1103 812 1099 813 1088 813C1076 813 1071 811 1064 803C1058 796 1053 779 1054 770C1058 745 1058 746 1069 724C1078 705 1084 696 1097 680C1119 651 1124 638 1113 639C1108 639 1090 651 1071 668C1064 673 1056 680 1053 682C1038 693 985 746 972 762C965 772 942 794 937 796C930 799 922 798 917 793C914 791 908 778 904 768C890 728 902 662 932 612C935 607 940 598 944 592C948 585 955 574 960 566C965 559 972 549 976 543C980 537 987 526 992 520C997 514 1003 505 1006 501C1008 497 1013 490 1016 487C1019 483 1023 478 1026 475C1029 469 1033 465 1061 435C1069 426 1082 412 1088 404C1101 389 1120 371 1155 340C1181 317 1199 303 1214 296C1223 291 1224 291 1231 291C1244 291 1257 298 1258 307C1260 314 1252 331 1236 354C1230 364 1224 373 1223 374C1220 379 1198 406 1192 412C1189 416 1183 423 1178 429C1174 435 1165 446 1158 453C1152 461 1143 471 1139 476C1135 481 1130 487 1128 490C1126 492 1121 497 1117 502C1113 507 1104 516 1098 522C1092 529 1084 537 1081 541C1075 549 1055 570 1042 583C1033 592 996 630 969 660C963 667 956 675 955 677C949 689 953 702 964 702C969 702 971 701 1003 674C1009 669 1017 662 1021 660C1024 657 1030 652 1033 649C1037 646 1044 640 1050 636C1056 632 1064 626 1066 623C1069 620 1078 614 1085 609C1092 604 1103 596 1108 593C1124 581 1139 572 1166 558C1178 552 1195 554 1206 563C1220 575 1222 588 1210 607C1204 618 1190 636 1178 651C1172 658 1163 667 1160 672C1156 677 1151 684 1148 688C1132 708 1129 723 1139 733C1152 746 1175 738 1238 698C1255 687 1254 688 1266 653C1275 628 1310 582 1332 566C1336 563 1342 558 1345 556C1357 546 1385 529 1400 524C1405 522 1411 520 1414 518C1422 515 1457 509 1469 509C1480 509 1501 514 1508 518C1521 525 1526 544 1520 564C1512 588 1481 620 1446 640C1414 659 1378 675 1346 686C1331 690 1326 698 1327 715C1328 726 1330 731 1338 740C1350 752 1358 754 1387 754C1412 753 1418 751 1460 728C1470 722 1505 698 1522 686C1554 661 1555 660 1567 640C1584 612 1617 584 1664 558C1674 552 1685 546 1690 545C1694 543 1702 539 1708 537C1714 534 1723 531 1727 530C1731 529 1738 527 1744 526C1754 522 1772 521 1780 523C1782 524 1788 526 1792 529C1809 541 1814 537 1829 501C1831 497 1837 487 1841 478C1860 446 1872 423 1875 418C1877 416 1882 408 1886 401C1899 380 1903 375 1920 358C1934 344 1937 342 1943 338C1970 326 1986 337 1982 369C1980 387 1979 389 1915 488C1909 497 1902 509 1898 515C1894 521 1888 532 1884 538C1829 621 1815 648 1807 679C1804 694 1803 724 1806 734C1811 749 1828 753 1847 743C1855 739 1885 720 1896 711C1902 707 1909 702 1914 698C1945 676 1953 667 1959 647C1964 633 1979 610 1994 594C1996 591 2001 586 2003 583C2007 578 2010 575 2027 562C2049 545 2068 534 2090 525C2095 523 2102 520 2106 518C2109 516 2115 515 2119 514C2123 513 2131 512 2137 511C2152 508 2165 508 2181 512C2195 515 2198 517 2203 524C2216 540 2215 557 2200 584C2194 593 2171 616 2155 628C2132 645 2090 666 2050 680C2022 690 2020 691 2020 714C2020 730 2022 734 2031 742C2041 752 2051 754 2077 754C2102 753 2110 750 2140 734C2155 726 2181 709 2194 699C2196 698 2203 692 2210 687C2234 670 2233 670 2237 675C2240 678 2240 687 2237 692C2230 709 2168 762 2133 784C2093 808 2061 818 2029 818C2006 818 1996 815 1980 801C1961 785 1951 765 1947 738C1945 725 1943 722 1939 720C1932 716 1928 718 1909 737C1888 757 1873 770 1859 779C1855 781 1849 786 1845 788C1837 794 1813 806 1801 810C1782 817 1765 814 1753 802C1740 789 1735 760 1740 729C1742 715 1741 709 1735 707C1731 705 1727 708 1709 725C1680 752 1668 762 1661 767C1657 769 1650 774 1647 777C1631 788 1615 796 1604 796C1593 796 1587 792 1577 780C1566 767 1562 757 1552 723C1548 712 1545 708 1539 708C1534 708 1527 713 1521 721C1515 729 1509 734 1478 758C1472 763 1464 769 1461 772C1457 775 1451 779 1448 781C1444 783 1439 786 1436 788C1419 800 1387 812 1370 815C1362 816 1353 818 1349 818C1341 820 1334 820 1328 819ZM1637 727C1642 725 1657 715 1672 704C1678 698 1686 692 1690 690C1694 688 1700 682 1706 677C1710 672 1718 665 1723 660C1746 639 1770 612 1774 604C1778 592 1768 587 1752 593C1748 595 1742 597 1738 598C1734 598 1726 602 1720 605C1713 608 1705 611 1701 613C1692 616 1663 631 1654 638C1645 644 1632 657 1626 665C1624 669 1620 676 1618 684C1613 699 1612 716 1615 723C1619 729 1628 731 1637 727ZM1372 642C1408 624 1450 586 1456 567C1458 562 1455 557 1451 554C1440 547 1412 561 1385 585C1356 611 1338 638 1344 646C1349 652 1353 651 1372 642ZM2050 647C2060 643 2078 634 2085 628C2131 595 2151 573 2146 559C2141 546 2122 550 2092 571C2062 592 2033 627 2033 641C2033 649 2039 651 2050 647Z';
+function logoSVG(mono) {
+  var word = '<path fill="#fff" fill-rule="evenodd" d="' + LOGO_PATH + '"/>';
+  if (mono) return '<svg class="chede" viewBox="14 6 2420 1220" role="img" aria-label="Chede"><ellipse cx="1224" cy="616" rx="1200" ry="600" fill="#000"/><ellipse cx="1224" cy="616" rx="1143" ry="545" fill="none" stroke="#fff" stroke-width="28"/>' + word + '</svg>';
+  return '<svg class="chede" viewBox="14 6 2420 1220" role="img" aria-label="Chede"><defs><linearGradient id="chGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A5A17"/><stop offset=".25" stop-color="#F7E08F"/><stop offset=".5" stop-color="#B8892E"/><stop offset=".75" stop-color="#FCE9A6"/><stop offset="1" stop-color="#7A5A17"/></linearGradient></defs>' +
+    '<ellipse cx="1224" cy="616" rx="1200" ry="600" fill="url(#chGold)"/><ellipse cx="1224" cy="616" rx="1140" ry="542" fill="#0b0b0b"/>' + word + '</svg>';
+}
 function render() {
   var c = cur();
   if (!S.me && c.name !== 'login') { NAV = [{ name: 'login', p: {} }]; c = cur(); }
@@ -799,7 +809,7 @@ function render() {
   var title = c.name === 'home' ? esc(S.settings.shopName) : (c.p.title ? esc(c.p.title) : TITLES[c.name] || '');
   var head = '<header class="top">' +
     (NAV.length > 1 ? '<button class="iconbtn" data-act="back" aria-label="Back">' + IC.back + '</button>' : '') +
-    '<h1>' + title + '</h1>' +
+    (c.name === 'home' ? logoSVG() : '') + '<h1>' + title + '</h1>' +
     '<button class="iconbtn" data-act="refresh" aria-label="Refresh">' + IC.refresh + '</button></header>';
   var body;
   try { body = (V[c.name] || V.home)(c.p); } catch (e) { console.error(e); body = '<div class="msg bad">Could not show this screen: ' + esc(e.message) + '</div>'; }
@@ -856,6 +866,7 @@ var V = {}, AFTER = {};
 
 V.login = function (p) {
   return '<div class="login"><div class="wall dark">' + showroomWall({ 'TV': 1, 'Fridge': 1, 'Washing Machine': 1 }, true) + '</div>' +
+    '<div class="logo">' + logoSVG() + '</div>' +
     '<h2 style="margin:0">Showroom Stock</h2><div class="muted" style="margin-bottom:16px">Log in with your mobile number</div>' +
     (p.reason ? '<div class="msg warn">' + esc(p.reason) + '</div>' : '') +
     '<form id="loginForm"><label class="f"><span>Mobile number</span><input class="in" id="lgMobile" type="tel" inputmode="numeric" autocomplete="username" maxlength="14" value="' + esc(localStorage.getItem('ss_mobile') || '') + '"></label>' +
@@ -3033,7 +3044,7 @@ function labelHTML(p) {
   var d = designOf(p) || {}, specs = specList(p.other), items = setRows(p);
   if (!specs.length) specs = [p.type, p.colour].filter(Boolean);
   return '<div class="label"><div class="frame"><div class="main">' +
-    '<div class="shop">' + esc(String(S.settings.shopName || '').toUpperCase()) + '<i></i><em class="tag">' + esc(p.category).toUpperCase() + '</em></div>' +
+    '<div class="shop">' + logoSVG(true) + esc(String(S.settings.shopName || '').toUpperCase()) + '<i></i><em class="tag">' + esc(p.category).toUpperCase() + '</em></div>' +
     '<div class="series">' + [p.brand ? esc(p.brand) + ' series' : '', p.variant ? '<b>' + esc(p.variant) + '</b>' : ''].filter(Boolean).join(' · ') + '&nbsp;</div>' +
     '<div class="model">' + esc(p.model) + '</div>' +
     (p.size ? '<div class="size">' + esc(p.size) + '</div>' : '') +
