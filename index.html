@@ -513,7 +513,7 @@ function fieldLabel(cat, f) {
 
 /* ---------------- server calls ---------------- */
 /* S.writes counts saves: a stock list that was asked for before a save must not overwrite that save */
-var READ_ONLY = /^(getData|login|logout|readLabel|readCodes|getLog|getDesignPhoto|listUsers|tallyBook|check(Live|Start|Push|Cancel))$/;
+var READ_ONLY = /^(getData|pulse|login|logout|readLabel|readCodes|getLog|getDesignPhoto|listUsers|tallyBook|check(Live|Start|Push|Cancel))$/;
 function call(fn, args) {
   var p = send(fn, args);
   if (!READ_ONLY.test(fn)) { var bump = function () { S.writes++; }; bump(); p.then(bump, bump); }
@@ -598,7 +598,7 @@ function applyData(d) {
   S.invKeys = d.inv.keys; S.modKeys = d.models.keys;
   S.allPieces = d.inv.rows.map(rowToPiece);
   S.models = d.models.rows.map(rowToModel);
-  S.loadedAt = Date.now();
+  S.loadedAt = Date.now(); S.rev = d.rev || '';
   var sig = JSON.stringify([d.me, d.settings, d.inv, d.models, S.staff, d.designs]);
   S.changed = sig !== S.sig; S.sig = sig;
   S.raw = { inv: d.inv, models: d.models };
@@ -728,10 +728,22 @@ function loadData(silent) {
   });
 }
 /* Get the stock list. If something was saved meanwhile, that answer is already old: ask again. */
+/* Only what changed is downloaded: the phone sends a short fingerprint of every row it has */
+function rowPrint(x) {
+  var s = JSON.stringify(x), a = 0xdeadbeef, b = 0x41c6ce57;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+function unpack(rows, had) { return rows.map(function (r) { return typeof r === 'number' ? had[r] : r; }); }
 function fetchData(tries) {
-  var w = S.writes, tok = S.token;
-  return call('getData').then(function (d) {
+  var w = S.writes, tok = S.token, args = {}, had = null;
+  if (S.raw && S.me) {
+    had = { inv: S.raw.inv.rows.slice(), models: S.raw.models.rows.slice(), designs: (S.designs || []).slice() };
+    args.have = { inv: had.inv.map(rowPrint), models: had.models.map(rowPrint), designs: had.designs.map(rowPrint) };
+  }
+  return call('getData', args).then(function (d) {
     if (!S.token) return null; // logged out meanwhile
+    if (had) { d.inv.rows = unpack(d.inv.rows, had.inv); d.models.rows = unpack(d.models.rows, had.models); d.designs = unpack(d.designs || [], had.designs); }
     if (S.writes !== w || S.token !== tok) return (tries || 0) < 3 ? fetchData((tries || 0) + 1) : null;
     applyData(d);
     return d;
@@ -2913,7 +2925,14 @@ function openPhoto(no) {
 function closePhoto() { var w = $('photoView'); if (w) w.remove(); return !!w; }
 function putDesign(d) { var i = (S.designs || []).findIndex(function (x) { return x.no === d.no; }); if (i > -1) S.designs[i] = d; saveCache(); }
 /* Behind the screen, tries 3 times. Speaks up only if the photo really could not be saved. */
+var PHOTO_SENDING = 0;
 function sendPhoto(no, ph, replace, tries) {
+  PHOTO_SENDING++;
+  var over = function () { PHOTO_SENDING--; }, p = sendPhotoTry(no, ph, replace, tries);
+  p.then(over, over);
+  return p;
+}
+function sendPhotoTry(no, ph, replace, tries) {
   return call('saveDesignPhoto', { no: no, base64: ph.full.split(',')[1], thumb: ph.thumb, aiPhoto: ph.aiPhoto, fp: ph.fp, replace: !!replace }).then(function (r) {
     putDesign(r.design); return r.design;
   }, function (e) {
@@ -3528,9 +3547,51 @@ document.addEventListener('click', function (e) {
   }
 });
 
+/* ---------- updates by themselves ----------
+   A tiny question every 4 seconds ("anything new?"), every 15 seconds when nobody touched the phone for 2 minutes,
+   none while the app is in the background. The stock is fetched only when somebody saved something. */
+var APP_VER = 38, PULSE_FAST = 4000, PULSE_SLOW = 15000, FULL_EVERY = 300000;
+var pulseT = null, pulseBusy = false, touchedAt = Date.now(), verTried = 0;
+['pointerdown', 'keydown', 'scroll'].forEach(function (n) { window.addEventListener(n, function () {
+  var idle = Date.now() - touchedAt > 120000; touchedAt = Date.now(); if (idle) pulseSoon(0);
+}, { passive: true }); });
+function pulseSoon(ms) { clearTimeout(pulseT); pulseT = setTimeout(pulse, ms); }
+function screenBusy() { return busyCount > 0 || bgBusy || !$('scanWrap').classList.contains('hidden'); }
+function pulse() {
+  clearTimeout(pulseT);
+  if (document.visibilityState !== 'visible') return; // starts again when the app is opened
+  if (pulseBusy) return;
+  var next = function () { pulseBusy = false; pulseSoon(Date.now() - touchedAt > 120000 ? PULSE_SLOW : PULSE_FAST); };
+  if (!S.me || !S.token || screenBusy()) return next();
+  pulseBusy = true;
+  call('pulse').then(function (r) {
+    if (r.v > APP_VER) newVersion(r.v);
+    if (!S.me || screenBusy() || (r.rev === S.rev && Date.now() - S.loadedAt < FULL_EVERY)) return;
+    var y = window.scrollY, at = cur();
+    return loadData(true).then(function () { if (cur() === at && Math.abs(window.scrollY - y) > 2 && Date.now() - touchedAt > 1000) window.scrollTo(0, y); });
+  }).then(next, next); // no internet: just ask again later
+}
+/* A newer app is out: load it when the person is not in the middle of something */
+function newVersion(v) {
+  if (Date.now() - verTried < 60000) return;
+  if (NAV.length > 1 || isTyping() || screenBusy() || PHOTO_SENDING || $('photoView') || !$('dlgWrap').classList.contains('hidden')) return;
+  verTried = Date.now();
+  if (!API_URL) { syncNote('New version ready: close and open the app'); return; } // the Google link cannot reload itself
+  fetch(location.pathname + '?v=' + v, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = t.match(/var APP_VER = (\d+)/);
+    if (!m || Number(m[1]) < v) return; // the website does not have it yet
+    return fetch(location.href, { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (t2) {
+      if (t2 === t && NAV.length === 1 && !isTyping() && !screenBusy()) location.reload();
+    });
+  }).catch(function () {});
+}
+window.addEventListener('online', function () { pulseSoon(0); });
+pulseSoon(PULSE_FAST);
+
 /* refresh data when the app comes back to the screen */
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible' && S.me && Date.now() - S.loadedAt > 120000 && $('scanWrap').classList.contains('hidden')) bgRefresh();
+  if (document.visibilityState === 'visible') { touchedAt = Date.now(); pulseSoon(0); }
   if (document.visibilityState === 'visible') ckLast = 0; // a running stock check catches up at once
 });
 
