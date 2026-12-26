@@ -456,6 +456,8 @@ function nearSerial(s) {
 }
 function cleanModel(s) { return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 function can(p) { return !!(S.me && S.me.perms.indexOf(p) !== -1); }
+/* some rights are for furniture pieces only (manager: delete, undo sale) */
+function canOn(p, x) { return can(p) || !!(S.me && isFurn(x.category) && (S.me.furnPerms || []).indexOf(p) !== -1); }
 function catShort(c) { return c === 'Washing Machine' ? 'WM' : c === 'Other furniture' ? 'Other' : c; }
 function catPlural(c) { return c === 'TV' ? 'TVs' : c === 'Fridge' ? 'Fridges' : c === 'Washing Machine' ? 'Washing machines' : FPLURAL[c] || c; }
 function lastTouch(p) { var t = [p.added, p.updated, p.checked].filter(Boolean).map(function (d) { return d.getTime(); }); return t.length ? new Date(Math.max.apply(null, t)) : null; }
@@ -1171,8 +1173,8 @@ V.piece = function (p) {
   if (st === 'Sold' && can('return')) a.push('<button class="btn ghost" data-act="pieceAct" data-v="customerReturn">Customer returned it</button>');
   if (can('edit')) a.push('<button class="btn ghost" data-go="edit" data-p="' + attr({ id: x.id }) + '">Edit details</button>');
   if (can('log')) a.push('<button class="btn line" data-act="history" data-v="' + esc(x.id) + '">History</button>');
-  if (st === 'Sold' && can('undo')) a.push('<button class="btn line" data-act="pieceAct" data-v="undoSale">Undo sale</button>');
-  if (can('delete')) a.push('<button class="btn line" style="color:var(--bad)" data-act="pieceAct" data-v="deletePiece">Delete</button>');
+  if (st === 'Sold' && canOn('undo', x)) a.push('<button class="btn line" data-act="pieceAct" data-v="undoSale">Undo sale</button>');
+  if (canOn('delete', x)) a.push('<button class="btn line" style="color:var(--bad)" data-act="pieceAct" data-v="deletePiece">Delete</button>');
   if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(pkey(x)) + '">Add another piece of this model</button>');
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' + statusBadge(st) + '<span class="badge b-cat">' + esc(cat) + '</span>' +
     (st === 'In Stock' ? '<span class="muted small">in stock ' + ageText(x.added) + '</span>' : '') + '</div>' +
@@ -1279,8 +1281,8 @@ V.edit = function (p) {
   if (isFurn(cat)) { f = ['brand', 'model', 'size', 'type', 'colour', 'mrp', 'other', 'note']; lab = { brand: 'Series', model: 'Name', size: 'Size / seating', type: 'Material', colour: 'Colour', mrp: 'MRP', other: 'Specs (separate with |)', note: 'Note' }; }
   var html = '<label class="f"><span>Product type</span><select class="in" id="ed_category">' + S.categories.map(function (c) { return '<option ' + (c === cat ? 'selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label>';
   html += f.map(function (k) { return inputField('ed_' + k, lab[k] || fieldLabel(cat, k), x[k], k); }).join('');
-  if (x.status === 'Sold' && can('undo')) {
-    html += '<h3>Sale details (owner only)</h3>' + [['price', 'Sale price'], ['payment', 'Payment'], ['customer', 'Customer name'], ['phone', 'Customer mobile'], ['salesman', 'Salesman']].map(function (k) { return inputField('ed_' + k[0], k[1], x[k[0]], k[0]); }).join('');
+  if (x.status === 'Sold' && canOn('undo', x)) {
+    html += '<h3>Sale details</h3>' + [['price', 'Sale price'], ['payment', 'Payment'], ['customer', 'Customer name'], ['phone', 'Customer mobile'], ['salesman', 'Salesman']].map(function (k) { return inputField('ed_' + k[0], k[1], x[k[0]], k[0]); }).join('');
   }
   return html + '<div class="muted small" style="margin-top:10px">Model details you change here are also remembered for the next piece of this model.</div>' +
     '<button class="btn block" style="margin-top:16px" data-act="saveEdit" data-v="' + esc(x.id) + '">Save changes</button>';
@@ -2523,7 +2525,7 @@ V.staff = function () {
   return '<button class="btn block" data-go="staffEdit" data-p="' + attr({ mobile: '' }) + '">' + IC.plus + 'Add staff login</button><h3>' + STAFF.length + ' logins</h3>' +
     STAFF.map(function (u) { return '<div class="row" data-go="staffEdit" data-p="' + attr({ mobile: u.mobile }) + '"><div class="grow"><b>' + esc(u.name) + '</b><div class="muted small">' + esc(u.mobile) + ' · last login ' + (u.lastLogin ? fmtDT(new Date(u.lastLogin)) : 'never') + '</div></div>' +
       (u.active ? '<span class="badge b-cat">' + esc(u.role) + '</span>' : '<span class="badge b-dmg">Off</span>') + '</div>'; }).join('') +
-    '<div class="card small" style="margin-top:14px"><b>What each role can do</b><br>Owner: everything.<br>Manager: everything except staff, settings, delete and undo sale.<br>Salesman: see stock and sell.<br>Godown: see stock, add, move, stock check, mark damaged.</div>';
+    '<div class="card small" style="margin-top:14px"><b>What each role can do</b><br>Owner: everything.<br>Manager: everything except staff, settings and NLC. Delete and undo sale: furniture only.<br>Salesman: see stock and sell.<br>Godown: see stock, add, move, stock check, mark damaged.</div>';
 };
 AFTER.staff = function () {
   if (STAFF) return;
