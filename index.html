@@ -241,6 +241,12 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 .photoBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:180px;border:1.5px dashed var(--line2);border-radius:var(--r);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;font-size:17px}
 .photoBtn svg{width:36px;height:36px;color:var(--pri)}
 .photoBtn span{font-size:13px;color:var(--sub);font-weight:400;max-width:260px;text-align:center}
+.shot.big{max-height:300px;cursor:zoom-in}
+#photoView{position:fixed;inset:0;z-index:65;background:#0a0a0b}
+#photoView .iconbtn{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:2;background:rgba(0,0,0,.6);color:#fff}
+#photoView .pv{width:100%;height:100%;overflow:auto;display:flex}
+#photoView img{margin:auto;max-width:100%;max-height:100%;width:100%;object-fit:contain;cursor:zoom-in}
+#photoView.zoom img{width:250%;max-width:none;max-height:none;cursor:zoom-out}
 .shot{width:100%;max-height:220px;object-fit:cover;border-radius:var(--r);display:block;border:1px solid var(--line)}
 .sugg{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .sugg button{flex:none;width:96px;border:1px solid var(--line2);background:var(--card);border-radius:var(--rc);padding:6px;text-align:left;cursor:pointer}
@@ -345,6 +351,7 @@ details.more summary{cursor:pointer;color:var(--priInk);font-weight:500;padding:
 <input id="labelFile" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="barcodeFile" type="file" accept="image/*" capture="environment" class="hidden">
 <input id="furnFile" type="file" accept="image/*" capture="environment" class="hidden">
+<input id="newPhotoFile" type="file" accept="image/*" class="hidden">
 
 <script>
 /* =========================================================
@@ -506,7 +513,7 @@ function fieldLabel(cat, f) {
 
 /* ---------------- server calls ---------------- */
 /* S.writes counts saves: a stock list that was asked for before a save must not overwrite that save */
-var READ_ONLY = /^(getData|login|logout|readLabel|readCodes|getLog|listUsers|tallyBook|check(Live|Start|Push|Cancel))$/;
+var READ_ONLY = /^(getData|login|logout|readLabel|readCodes|getLog|getDesignPhoto|listUsers|tallyBook|check(Live|Start|Push|Cancel))$/;
 function call(fn, args) {
   var p = send(fn, args);
   if (!READ_ONLY.test(fn)) { var bump = function () { S.writes++; }; bump(); p.then(bump, bump); }
@@ -785,6 +792,7 @@ function back() {
   if (NAV.length > 1) { NAV.pop(); render(); } else if (NAV[0].name !== 'home' && S.me) { tab('home'); }
 }
 window.addEventListener('popstate', function () {
+  if (closePhoto()) return;
   if (!$('dlgWrap').classList.contains('hidden')) { closeDlg(null); history.pushState({}, ''); return; }
   if (!$('scanWrap').classList.contains('hidden')) { closeScanner(); history.pushState({}, ''); return; }
   back();
@@ -823,7 +831,7 @@ function render() {
     '<button class="scanbtn" data-act="globalScan" aria-label="Scan">' + IC.scan + '</button>' + third + nb('more', IC.more, 'More') + '</div></nav>';
   bindAfter(c);
 }
-function bindAfter(c) { if (AFTER[c.name]) AFTER[c.name](c.p); }
+function bindAfter(c) { sharpen($('app')); if (AFTER[c.name]) AFTER[c.name](c.p); }
 
 /* ---------------- dialogs ---------------- */
 var dlgResolve = null;
@@ -1105,7 +1113,7 @@ V.model = function (p) {
   if (fd && can('library')) btns += '<button class="btn ghost" data-go="fdesign" data-p="' + attr({ no: fd.no, title: 'Edit design' }) + '">' + (can('cost') ? 'Edit MRP / NLC / specs' : 'Edit MRP / specs') + '</button>';
   if (can('add')) btns += '<button class="btn" data-act="addOfModel" data-v="' + esc(p.key) + '">' + IC.plus + 'Add pieces</button>';
   if (can('library') && g.m) btns += '<button class="btn ghost" data-go="modelEdit" data-p="' + attr({ key: p.key }) + '">Edit MRP / min stock</button>';
-  return (fd && fd.thumb ? '<img class="shot" src="' + fd.thumb + '" alt="" style="max-height:160px;margin-bottom:12px">' : '') + '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
+  return shotImg(fd, 'margin-bottom:12px') + '<h2 style="margin-bottom:4px">' + esc(g.brand + ' ' + g.model) + '</h2>' +
     '<div class="grid3" style="margin:12px 0"><div class="stat"><div class="n">' + g.stock.length + '</div><div class="l">In stock</div></div>' +
     '<div class="stat"><div class="n">' + sold30 + '</div><div class="l">Sold in 30 days</div></div>' +
     '<div class="stat"><div class="n">' + g.damaged.length + '</div><div class="l">Damaged</div></div></div>' +
@@ -1178,7 +1186,7 @@ V.piece = function (p) {
   if (can('add')) a.push('<button class="btn line wide" data-act="addOfModel" data-v="' + esc(pkey(x)) + '">Add another piece of this model</button>');
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' + statusBadge(st) + '<span class="badge b-cat">' + esc(cat) + '</span>' +
     (st === 'In Stock' ? '<span class="muted small">in stock ' + ageText(x.added) + '</span>' : '') + '</div>' +
-    (furn && designPhoto(x) ? '<img class="shot" src="' + designPhoto(x) + '" alt="" style="max-height:160px;margin:6px 0">' : '') +
+    (furn ? shotImg(designOf(x), 'margin:6px 0') : '') +
     '<h2 style="margin:4px 0 12px">' + esc(brandOf(x) + ' ' + x.model) + '</h2>' +
     '<div class="card"><div class="kv">' + kv.map(function (r) { return '<div>' + r[0] + '</div><div>' + r[1] + '</div>'; }).join('') + '</div></div>' +
     (furn ? specsBlock(x.other) : '') +
@@ -1224,7 +1232,7 @@ V.sell = function (p) {
   if (x.status !== 'In Stock') return '<div class="msg bad">This piece is "' + esc(x.status) + '". It cannot be sold.</div>';
   var sm = S.staff.map(function (s) { return s.name; });
   var defSm = (S.me.role !== 'Godown' && sm.indexOf(S.me.name) !== -1) ? S.me.name : '';
-  return '<div class="card">' + (designPhoto(x) ? '<img class="shot" src="' + designPhoto(x) + '" alt="" style="max-height:140px;margin-bottom:8px">' : '') + '<b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.id) + ' · ' + esc(x.location) + '</div>' +
+  return '<div class="card">' + (designPhoto(x) ? shotImg(designOf(x), 'max-height:200px;margin-bottom:8px') : '') + '<b>' + esc(x.brand + ' ' + x.model) + '</b><div class="muted small mono">' + esc(x.serial) + ' · ' + esc(x.id) + ' · ' + esc(x.location) + '</div>' +
     (x.mrp ? '<div class="small" style="margin-top:4px">' + (setPrices(x).map(function (p) { return esc(p.name) + ' <b>' + money(p.price) + '</b>'; }).join('<br>') || 'MRP ' + money(x.mrp)) + '</div>' : '') + '</div>' +
     '<div class="msg info">All details are required to sell.</div>' +
     '<label class="f"><span>Sale price (₹)</span><input class="in" id="sl_price" inputmode="numeric" autocomplete="off" placeholder="e.g. 32500"></label>' +
@@ -2858,6 +2866,80 @@ var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Wardrobe': 'Wardrobes
 function designOf(p) { var no = p.variant || p.no; return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
 function specList(x) { return String(x || '').split(/\s*\|\s*|\n/).map(function (t) { return t.trim(); }).filter(String); }
 function designPhoto(p) { if (!p || !isFurn(p.category)) return ''; var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
+/* ---------- full quality photos: the small one shows at once, the sharp one replaces it when it arrives ----------
+   Kept on the phone after the first time (Cache Storage), so it opens instantly the next time. */
+var PH = {}, PH_CACHE = 'ss-photos';
+function phKey(d) { return d.no + '~' + (d.photo || 'old'); }
+function phUrl(k) { return location.origin + '/ss-photo/' + encodeURIComponent(k); }
+function phStore(k, src) {
+  PH[k] = Promise.resolve(src);
+  try { caches.open(PH_CACHE).then(function (c) { return c.put(phUrl(k), new Response(src)); }).catch(function () {}); } catch (e) {}
+}
+function bigPhoto(d) {
+  var k = phKey(d);
+  if (PH[k]) return PH[k];
+  var saved = Promise.resolve();
+  try { saved = caches.open(PH_CACHE).then(function (c) { return c.match(phUrl(k)); }).then(function (r) { return r ? r.text() : ''; }).catch(function () { return ''; }); } catch (e) {}
+  PH[k] = saved.then(function (src) {
+    if (src) return src;
+    return call('getDesignPhoto', { no: d.no }).then(function (r) {
+      if (r.src && (r.full || !d.photo)) phStore(k, r.src); else delete PH[k];
+      return r.src;
+    });
+  });
+  PH[k].catch(function () { delete PH[k]; });
+  return PH[k];
+}
+function shotImg(d, style) {
+  return d && d.thumb ? '<img class="shot big" src="' + d.thumb + '" alt="Photo of ' + esc(d.name) + '" data-act="openPhoto" data-big="' + esc(d.no) + '" style="' + (style || '') + '">' : '';
+}
+function designNo(no) { return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
+function sharpen(root) {
+  [].forEach.call(root.querySelectorAll('img[data-big]'), function (el) {
+    var d = designNo(el.dataset.big);
+    if (d) bigPhoto(d).then(function (src) { if (src) el.src = src; }, function () {});
+  });
+}
+function openPhoto(no) {
+  var d = designNo(no); if (!d) return;
+  closePhoto();
+  var w = document.createElement('div'); w.id = 'photoView';
+  w.innerHTML = '<button class="iconbtn" aria-label="Close">✕</button><div class="pv"><img src="' + d.thumb + '" alt="Photo of ' + esc(d.name) + '" data-big="' + esc(no) + '"></div>';
+  document.body.appendChild(w); history.pushState({}, '');
+  w.querySelector('button').onclick = function () { history.back(); };
+  w.querySelector('img').onclick = function () { w.classList.toggle('zoom'); };
+  sharpen(w);
+}
+function closePhoto() { var w = $('photoView'); if (w) w.remove(); return !!w; }
+function putDesign(d) { var i = (S.designs || []).findIndex(function (x) { return x.no === d.no; }); if (i > -1) S.designs[i] = d; saveCache(); }
+/* Behind the screen, tries 3 times. Speaks up only if the photo really could not be saved. */
+function sendPhoto(no, ph, replace, tries) {
+  return call('saveDesignPhoto', { no: no, base64: ph.full.split(',')[1], thumb: ph.thumb, aiPhoto: ph.aiPhoto, fp: ph.fp, replace: !!replace }).then(function (r) {
+    putDesign(r.design); return r.design;
+  }, function (e) {
+    if ((tries || 0) < 2 && S.token) return new Promise(function (ok) { setTimeout(ok, 4000 * ((tries || 0) + 1)); }).then(function () { return sendPhoto(no, ph, replace, (tries || 0) + 1); });
+    toast('Full quality photo of ' + no + ' was not saved. Open the design and tap Change photo.', 'bad');
+    throw e;
+  });
+}
+function photoSizes(im, fp) {
+  return { full: shrinkTo(im, 1600, .85, 1600000), thumb: shrinkTo(im, 160, .65, 12000), aiPhoto: shrinkTo(im, 384, .6, 45000), fp: fp };
+}
+var PHOTO_FOR = '';
+function changePhotoFile(file) {
+  var no = PHOTO_FOR, url = URL.createObjectURL(file), im = new Image();
+  im.onload = function () {
+    URL.revokeObjectURL(url);
+    var ph = photoSizes(im, fingerprint(im));
+    busy(true, 'Saving photo…');
+    sendPhoto(no, ph, true).then(function (d) {
+      busy(false); phStore(phKey(d), ph.full); toast('Photo saved ✓', 'ok');
+      [].forEach.call(document.querySelectorAll('img[data-big="' + no + '"]'), function (el) { el.src = ph.full; }); // no redraw: keeps what is typed
+    }, function () { busy(false); });
+  };
+  im.onerror = function () { URL.revokeObjectURL(url); toast('Could not open that photo.', 'bad'); };
+  im.src = url;
+}
 function thumbImg(p) { var ph = designPhoto(p); return ph ? '<img class="thumb" src="' + ph + '" alt="" loading="lazy">' : ''; }
 
 /* ---------- furniture wall on Home: showcase, sofa, almari, bed, tea table ---------- */
@@ -3252,9 +3334,9 @@ function faPhotoFile(file) {
     if (!FA) faNew();
     FA.keepSeries = FA.keepSeries || '';
     FA.step = 'form'; FA.err = ''; FA.via = '';
-    FA.photo = shrinkTo(im, 640, .75);
-    FA.thumb = shrinkTo(im, 120, .6, 12000);
-    FA.aiPhoto = shrinkTo(im, 384, .6, 45000);
+    FA.photo = shrinkTo(im, 1024, .8);
+    FA.sizes = photoSizes(im, fp);
+    FA.thumb = FA.sizes.thumb; FA.aiPhoto = FA.sizes.aiPhoto;
     FA.fp = fp;
     FA.ranked = (S.designs || []).map(function (d) { return { d: d, sc: similarity(fp, d.fp) }; }).sort(function (a, b) { return b.sc - a.sc; });
     FA.ai = { type: 'Sofa', specs: [] };
@@ -3262,7 +3344,7 @@ function faPhotoFile(file) {
     var bySight = function () { faUse(FA.ranked.length && FA.ranked[0].sc >= .93 ? FA.ranked[0].d : null); };
     var t0 = Date.now(), tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); $('busyText').textContent = 'Reading photo… ' + s + 's' + aiSlowNote(s); }, 1000);
     if (!S.settings.hasGeminiKey && !S.settings.hasGroqKey) { bySight(); done(); return; }
-    var big = shrinkTo(im, 1024, .8);
+    var big = FA.photo;
     askAI('readFurniture', { base64: big.split(',')[1], near: FA.ranked.slice(0, 12).map(function (o) { return o.d.no; }) }).then(function (r) {
       FA.via = r.via;
       FA.ai = { type: r.type, name: r.name, size: r.size, colour: r.colour, material: r.material, specs: r.specs || [] };
@@ -3294,6 +3376,10 @@ function faSave() {
     upsertPieces(r.added);
     var ids = r.added.map(function (row) { return String(row[0]); });
     queueLabels(ids);
+    if (FA.sizes && !r.design.photo) { // the sharp photo follows behind the screen
+      var sizes = FA.sizes;
+      sendPhoto(r.design.no, sizes).then(function (d) { phStore(phKey(d), sizes.full); }, function () {});
+    }
     FA = { step: 'photo', v: { type: v.type, location: v.location, qty: 1 }, design: null, ranked: [], keepSeries: v.series };
     go('fsaved', { ids: ids, title: 'Label ready' }, true);
   });
@@ -3315,7 +3401,7 @@ V.fdesign = function (p) {
   var d = (S.designs || []).filter(function (x) { return x.no === p.no; })[0];
   if (!d) return '<div class="empty">Design not found. Tap refresh.</div>';
   var inp = function (k, label, val, num) { return '<label class="f"><span>' + label + '</span><input class="in" id="fd_' + k + '"' + (num ? ' inputmode="numeric"' : '') + ' value="' + esc(val == null ? '' : val) + '" autocomplete="off"></label>'; };
-  return (d.thumb ? '<img class="shot" src="' + d.thumb + '" alt="" style="max-height:160px">' : '') +
+  return shotImg(d) + '<button class="btn ghost block" style="margin-top:8px" data-act="newPhoto" data-v="' + esc(d.no) + '">' + IC.camera + (d.thumb ? 'Change photo' : 'Add photo') + '</button>' +
     '<h2 style="margin:12px 0 4px">' + esc(d.name) + '</h2><div class="muted small">' + esc(d.no) + (d.series ? ' · ' + esc(d.series) + ' series' : '') + (d.size ? ' · ' + esc(d.size) : '') + '</div>' +
     (d.type === 'Sofa' ? setBox('fd_', partsOf(d).length > 1 ? partsOf(d) : null, inp('mrp', 'MRP (₹)', d.mrp, 1)) + (can('cost') ? inp('nlc', 'NLC (cost)', d.nlc, 1) : '')
       : '<div class="grid2">' + inp('mrp', 'MRP (₹)', d.mrp, 1) + (can('cost') ? inp('nlc', 'NLC (cost)', d.nlc, 1) : '') + '</div>') +
@@ -3366,8 +3452,10 @@ function specsBlock(other) {
 
 Object.assign(ACT, {
   setSec: function (el) { setSec(el.dataset.v); },
+  openPhoto: function (el) { openPhoto(el.dataset.big); },
+  newPhoto: function (el) { PHOTO_FOR = el.dataset.v; $('newPhotoFile').click(); },
   faPhoto: function () { $('furnFile').click(); },
-  faNoPhoto: function () { FA.step = 'form'; FA.photo = ''; FA.ranked = []; FA.ai = { type: 'Sofa', specs: [] }; faUse(null); render(); },
+  faNoPhoto: function () { FA.step = 'form'; FA.photo = ''; FA.sizes = null; FA.ranked = []; FA.ai = { type: 'Sofa', specs: [] }; faUse(null); render(); },
   faRetake: function () { faRead(); FA.step = 'photo'; render(); $('furnFile').click(); },
   faPick: function (el) { faRead(); var i = Number(el.dataset.v); faUse(i < 0 ? null : FA.ranked[i].d); render(); },
   faType: function (el) { faRead(); FA.v.type = el.dataset.v; render(); },
@@ -3419,6 +3507,7 @@ Object.assign(ACT, {
     });
   }
 });
+$('newPhotoFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; if (f) changePhotoFile(f); });
 $('furnFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; if (f) faPhotoFile(f); });
 window.addEventListener('resize', function () { fitPaper(); fitSheets(); });
 
