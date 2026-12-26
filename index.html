@@ -2877,7 +2877,7 @@ function secSwitch() {
 var FPLURAL = { 'Sofa': 'Sofas', 'Showcase': 'Showcases', 'Wardrobe': 'Wardrobes', 'Almari': 'Almaris', 'Bed': 'Beds', 'Tea table': 'Tea tables', 'Dining table': 'Dining tables', 'Dining set': 'Dining sets', 'Mandir': 'Mandirs', 'Dressing table': 'Dressing tables', 'Study table': 'Study tables', 'Chair': 'Chairs', 'Other furniture': 'Other', 'Furniture': 'Furniture' };
 function designOf(p) { var no = p.variant || p.no; return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
 function specList(x) { return String(x || '').split(/\s*\|\s*|\n/).map(function (t) { return t.trim(); }).filter(String); }
-function designPhoto(p) { if (!p || !isFurn(p.category)) return ''; var d = designOf(p); return d && d.thumb ? d.thumb : ''; }
+function designPhoto(p) { if (!p || !isFurn(p.category)) return ''; var d = designOf(p); return d && thumbOf(d) || ''; }
 /* ---------- full quality photos: the small one shows at once, the sharp one replaces it when it arrives ----------
    Kept on the phone after the first time (Cache Storage), so it opens instantly the next time. */
 var PH = {}, PH_CACHE = 'ss-photos';
@@ -2888,6 +2888,7 @@ function phStore(k, src) {
   try { caches.open(PH_CACHE).then(function (c) { return c.put(phUrl(k), new Response(src)); }).catch(function () {}); } catch (e) {}
 }
 function bigPhoto(d) {
+  if (PHQ[d.no]) return Promise.resolve(PHQ[d.no].full); // still on its way to Drive
   var k = phKey(d);
   if (PH[k]) return PH[k];
   var saved = Promise.resolve();
@@ -2903,7 +2904,7 @@ function bigPhoto(d) {
   return PH[k];
 }
 function shotImg(d, style) {
-  return d && d.thumb ? '<img class="shot big" src="' + d.thumb + '" alt="Photo of ' + esc(d.name) + '" data-act="openPhoto" data-big="' + esc(d.no) + '" style="' + (style || '') + '">' : '';
+  return d && thumbOf(d) ? '<img class="shot big" src="' + thumbOf(d) + '" alt="Photo of ' + esc(d.name) + '" data-act="openPhoto" data-big="' + esc(d.no) + '" style="' + (style || '') + '">' : '';
 }
 function designNo(no) { return (S.designs || []).filter(function (d) { return d.no === no; })[0] || null; }
 function sharpen(root) {
@@ -2916,7 +2917,7 @@ function openPhoto(no) {
   var d = designNo(no); if (!d) return;
   closePhoto();
   var w = document.createElement('div'); w.id = 'photoView';
-  w.innerHTML = '<button class="iconbtn" aria-label="Close">✕</button><div class="pv"><img src="' + d.thumb + '" alt="Photo of ' + esc(d.name) + '" data-big="' + esc(no) + '"></div>';
+  w.innerHTML = '<button class="iconbtn" aria-label="Close">✕</button><div class="pv"><img src="' + thumbOf(d) + '" alt="Photo of ' + esc(d.name) + '" data-big="' + esc(no) + '"></div>';
   document.body.appendChild(w); history.pushState({}, '');
   w.querySelector('button').onclick = function () { history.back(); };
   w.querySelector('img').onclick = function () { w.classList.toggle('zoom'); };
@@ -2924,23 +2925,48 @@ function openPhoto(no) {
 }
 function closePhoto() { var w = $('photoView'); if (w) w.remove(); return !!w; }
 function putDesign(d) { var i = (S.designs || []).findIndex(function (x) { return x.no === d.no; }); if (i > -1) S.designs[i] = d; saveCache(); }
-/* Behind the screen, tries 3 times. Speaks up only if the photo really could not be saved. */
-var PHOTO_SENDING = 0;
-function sendPhoto(no, ph, replace, tries) {
-  PHOTO_SENDING++;
-  var over = function () { PHOTO_SENDING--; }, p = sendPhotoTry(no, ph, replace, tries);
-  p.then(over, over);
-  return p;
+/* Photos go to Google Drive behind the screen: nobody waits. Each one is kept on the phone until it is saved,
+   so weak internet or closing the app does not lose it. The new photo is shown on this phone at once. */
+var PHQ = {}, PHQ_CACHE = 'ss-upload', PHOTO_SENDING = 0, phqT = null;
+function phqUrl(no) { return location.origin + '/ss-upload/' + encodeURIComponent(no); }
+function phqKeep(it) { try { return caches.open(PHQ_CACHE).then(function (c) { return c.put(phqUrl(it.no), new Response(JSON.stringify(it))); }).catch(function () {}); } catch (e) { return Promise.resolve(); } }
+function phqDrop(it) {
+  if (PHQ[it.no] !== it) return; // a newer photo of the same design is waiting
+  delete PHQ[it.no];
+  try { caches.open(PHQ_CACHE).then(function (c) { return c.delete(phqUrl(it.no)); }).catch(function () {}); } catch (e) {}
 }
-function sendPhotoTry(no, ph, replace, tries) {
-  return call('saveDesignPhoto', { no: no, base64: ph.full.split(',')[1], thumb: ph.thumb, aiPhoto: ph.aiPhoto, fp: ph.fp, replace: !!replace }).then(function (r) {
-    putDesign(r.design); return r.design;
+function queuePhoto(no, ph, replace) {
+  var it = { no: no, full: ph.full, thumb: ph.thumb, aiPhoto: ph.aiPhoto, fp: ph.fp, replace: !!replace };
+  PHQ[no] = it;
+  phqKeep(it).then(phqRun);
+}
+function phqLater(ms) { clearTimeout(phqT); phqT = setTimeout(phqRun, ms); }
+function phqRun() {
+  var no = Object.keys(PHQ)[0], it = PHQ[no];
+  if (!it || PHOTO_SENDING) return;
+  if (!S.me || !S.token) { phqLater(5000); return; } // waits for the login
+  PHOTO_SENDING = 1;
+  call('saveDesignPhoto', { no: no, base64: it.full.split(',')[1], thumb: it.thumb, aiPhoto: it.aiPhoto, fp: it.fp, replace: it.replace }).then(function (r) {
+    PHOTO_SENDING = 0;
+    putDesign(r.design); phStore(phKey(r.design), it.full); phqDrop(it);
+    phqLater(0);
   }, function (e) {
-    if ((tries || 0) < 2 && S.token) return new Promise(function (ok) { setTimeout(ok, 4000 * ((tries || 0) + 1)); }).then(function () { return sendPhoto(no, ph, replace, (tries || 0) + 1); });
-    toast('Full quality photo of ' + no + ' was not saved. Open the design and tap Change photo.', 'bad');
-    throw e;
+    PHOTO_SENDING = 0;
+    if (/not allowed|Design not found|No photo/i.test(e.message)) { phqDrop(it); toast('Photo of ' + no + ' was not saved: ' + e.message, 'bad'); phqLater(0); }
+    else phqLater(20000); // no internet or a busy server: try again, no need to bother anyone
   });
 }
+/* photos still waiting from the last time the app was open */
+function phqResume() {
+  try {
+    caches.open(PHQ_CACHE).then(function (c) {
+      return c.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return c.match(k).then(function (r) { return r.json(); }).then(function (it) { if (!PHQ[it.no]) PHQ[it.no] = it; }); })); });
+    }).then(function () { phqLater(3000); }).catch(function () {});
+  } catch (e) {}
+}
+window.addEventListener('online', function () { phqLater(500); });
+phqResume();
+function thumbOf(d) { return PHQ[d.no] ? PHQ[d.no].thumb : d.thumb; }
 function photoSizes(im, fp) {
   return { full: shrinkTo(im, 1600, .85, 1600000), thumb: shrinkTo(im, 160, .65, 12000), aiPhoto: shrinkTo(im, 384, .6, 45000), fp: fp };
 }
@@ -2949,12 +2975,10 @@ function changePhotoFile(file) {
   var no = PHOTO_FOR, url = URL.createObjectURL(file), im = new Image();
   im.onload = function () {
     URL.revokeObjectURL(url);
-    var ph = photoSizes(im, fingerprint(im));
-    busy(true, 'Saving photo…');
-    sendPhoto(no, ph, true).then(function (d) {
-      busy(false); phStore(phKey(d), ph.full); toast('Photo saved ✓', 'ok');
-      [].forEach.call(document.querySelectorAll('img[data-big="' + no + '"]'), function (el) { el.src = ph.full; }); // no redraw: keeps what is typed
-    }, function () { busy(false); });
+    var ph = photoSizes(im, fingerprint(im)), shown = document.querySelectorAll('img[data-big="' + no + '"]');
+    queuePhoto(no, ph, true);
+    [].forEach.call(shown, function (el) { el.src = ph.full; }); // no redraw: keeps what is typed
+    toast(shown.length ? 'New photo added ✓' : 'Photo added ✓', 'ok');
   };
   im.onerror = function () { URL.revokeObjectURL(url); toast('Could not open that photo.', 'bad'); };
   im.src = url;
@@ -3396,8 +3420,7 @@ function faSave() {
     var ids = r.added.map(function (row) { return String(row[0]); });
     queueLabels(ids);
     if (FA.sizes && !r.design.photo) { // the sharp photo follows behind the screen
-      var sizes = FA.sizes;
-      sendPhoto(r.design.no, sizes).then(function (d) { phStore(phKey(d), sizes.full); }, function () {});
+      queuePhoto(r.design.no, FA.sizes);
     }
     FA = { step: 'photo', v: { type: v.type, location: v.location, qty: 1 }, design: null, ranked: [], keepSeries: v.series };
     go('fsaved', { ids: ids, title: 'Label ready' }, true);
@@ -3550,7 +3573,7 @@ document.addEventListener('click', function (e) {
 /* ---------- updates by themselves ----------
    A tiny question every 4 seconds ("anything new?"), every 15 seconds when nobody touched the phone for 2 minutes,
    none while the app is in the background. The stock is fetched only when somebody saved something. */
-var APP_VER = 38, PULSE_FAST = 4000, PULSE_SLOW = 15000, FULL_EVERY = 300000;
+var APP_VER = 39, PULSE_FAST = 4000, PULSE_SLOW = 15000, FULL_EVERY = 300000;
 var pulseT = null, pulseBusy = false, touchedAt = Date.now(), verTried = 0;
 ['pointerdown', 'keydown', 'scroll'].forEach(function (n) { window.addEventListener(n, function () {
   var idle = Date.now() - touchedAt > 120000; touchedAt = Date.now(); if (idle) pulseSoon(0);
